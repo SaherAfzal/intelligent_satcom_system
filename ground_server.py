@@ -1,16 +1,18 @@
 from flask import Flask, render_template
 from flask_socketio import SocketIO
 import struct
+import math
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'satcom_session_secret_key'
 
-# 📡 ENGINE CONFIGURATION: Bound to standard threading mode
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
 
-# 🔒 MUST MATCH THE TELEMETRY ENCODER KEY EXACTLY
 SECRET_KEY = b"AviationSecurityKey32BytesLong!!"
+
+# Track historical frames to calculate the trajectory vectors dynamically
+last_valid_telemetry = None
 
 @app.route('/')
 def index():
@@ -18,32 +20,42 @@ def index():
 
 @socketio.on('telemetry_packet')
 def handle_telemetry(payload_wrapper=None):
+    global last_valid_telemetry
     if payload_wrapper is None:
         return
 
     try:
-        # 📐 EXTRACTION: Pull the packed telemetry byte array and raw size integer
         packet_bytes = payload_wrapper["packed_packet"]
         raw_size_bytes = payload_wrapper["raw_size_bytes"]
 
-        # 1. Parse packet frame: First 16 bytes = Nonce, remaining bytes = Encrypted Data
         nonce = packet_bytes[:16]
         encrypted_payload = packet_bytes[16:]
         
-        # 2. Run the decryption sequence
         algorithm = algorithms.ChaCha20(SECRET_KEY, nonce)
         cipher = Cipher(algorithm, mode=None)
         decryptor = cipher.decryptor()
         decrypted_payload = decryptor.update(encrypted_payload)
         
-        # 3. Unpack all 9 elements cleanly with Network Byte Order alignment
         (status_flag, lat, lon, altitude, airspeed, 
          pitch, roll, hydraulic_psi, egt) = struct.unpack('!BffffffHH', decrypted_payload)
         
         ui_status = "CRUISE" if status_flag == 0 else "DISTRESS"
         
-        # 4. Broadcast parameters along with live payload sizing down to your UI tracking listener
-        socketio.emit('ui_update', {
+        # Calculate dynamic descent rate if we have historical points
+        descent_rate_fps = 100.0  # Default fallback estimation
+        if last_valid_telemetry and last_valid_telemetry["altitude"] > altitude:
+            descent_rate_fps = max(10.0, last_valid_telemetry["altitude"] - altitude)
+
+        # 📐 KINEMATIC PREDICTOR CORE: Calculate Search Area if Impact State occurs
+        lkp_radius_meters = 0.0
+        if altitude <= 0.5 and airspeed <= 5.0 and last_valid_telemetry and last_valid_telemetry["altitude"] > 10:
+            # Gliding physics formula approximation: Speed (Knots to m/s) * Time aloft (Remaining Alt / Descent rate)
+            speed_mps = last_valid_telemetry["airspeed"] * 0.514444
+            time_aloft_seconds = last_valid_telemetry["altitude"] / (descent_rate_fps * 10) # Adj for sample rate
+            lkp_radius_meters = max(500.0, speed_mps * time_aloft_seconds)
+            print(f"[💥 RESCUE ENGINE] LKP Triggered! Projecting Debris Zone Radius: {lkp_radius_meters:.1f} meters.")
+
+        ui_data = {
             "status": ui_status,
             "latitude": float(lat),
             "longitude": float(lon),
@@ -54,13 +66,19 @@ def handle_telemetry(payload_wrapper=None):
             "hydraulic_psi": int(hydraulic_psi),
             "egt": int(egt),
             "raw_size": int(raw_size_bytes),
-            "packed_size": int(len(packet_bytes))  # Actual length over the network wire
-        })
+            "packed_size": int(len(packet_bytes)),
+            "lkp_radius": lkp_radius_meters  # Pass radius to front-end Map engine
+        }
+        
+        # Cache current frame as history for next delta calculation
+        if altitude > 1.0:
+            last_valid_telemetry = ui_data
+            
+        socketio.emit('ui_update', ui_data)
         
     except Exception as e:
         print(f"📡 SATCOM Decoder Error: Unpacking failure frame dropped: {e}")
 
 if __name__ == '__main__':
     print("✈️ Secure GIS SATCOM Server online on Port 5001")
-    # Bound to 0.0.0.0 and moved to Port 5001 to bypass Windows loopback blocks
     socketio.run(app, host='0.0.0.0', port=5001, debug=True)

@@ -390,6 +390,23 @@
             flightPathLine.addLatLng(currentPosition);
             map.panTo(currentPosition);
 
+            // 🎯 PILLAR 3: LAST KNOWN POSITION DEBRIS FIELD PREDICTOR RADAR RING
+            if (data.lkp_radius > 0) {
+                L.circle(currentPosition, {
+                    color: '#ef4444',
+                    fillColor: '#f87171',
+                    fillOpacity: 0.25,
+                    radius: data.lkp_radius,
+                    weight: 2,
+                    dashArray: '5, 5'
+                }).addTo(map);
+
+                L.popup()
+                    .setLatLng(currentPosition)
+                    .setContent(`<b style="color: #ef4444;">🎯 GADSS LKP TARGET AREA</b><br>Predicted Search Radius: ${Math.round(data.lkp_radius)}m`)
+                    .openOn(map);
+            }
+
             const planeNode = document.getElementById('plane-target-node');
             if (planeNode) {
                 planeNode.style.transform = `rotate(${smoothedHeading}deg)`;
