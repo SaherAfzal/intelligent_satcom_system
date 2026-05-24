@@ -57,7 +57,7 @@
             transition: all 0.3s ease;
         }
 
-        /* 📋 Flight Information Manifest Grid Styles */
+        /* Flight Information Manifest Grid Styles */
         .manifest-panel {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -87,13 +87,13 @@
             margin-top: 4px;
         }
         
-        /* Workspace Structure */
+        /* Workspace Structure Layout Frame */
         .workspace-layout {
             display: grid;
-            grid-template-columns: 1.8fr 1.2fr;
+            grid-template-columns: 1.7fr 1.3fr;
             gap: 24px;
             height: calc(100vh - 280px);
-            min-height: 520px;
+            min-height: 540px;
         }
         @media (max-width: 1024px) {
             .workspace-layout {
@@ -128,7 +128,7 @@
         /* Right Side Split Deck Container */
         .sidebar-deck {
             display: grid;
-            grid-template-rows: 1.6fr 1.4fr;
+            grid-template-rows: 1.7fr 1.3fr;
             gap: 16px;
             height: 100%;
         }
@@ -147,6 +147,11 @@
         }
         .metric-card-wide {
             grid-column: span 2;
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 8px;
+            background-color: rgba(6, 182, 212, 0.03);
+            border-color: rgba(6, 182, 212, 0.15);
         }
         .metric-title {
             font-size: 9px;
@@ -170,7 +175,7 @@
             margin-left: 2px;
         }
 
-        /* 📡 SATCOM Diagnostic Log Terminal Styles */
+        /* SATCOM Diagnostic Log Terminal Styles */
         .triage-terminal {
             background-color: #020617;
             border: 1px solid #1e293b;
@@ -199,7 +204,7 @@
             margin-right: 6px;
         }
         
-        /* ✈️ Vector Plane Transform Wrapper */
+        /* Vector Plane Transform Wrapper */
         .plane-element {
             display: flex;
             justify-content: center;
@@ -280,11 +285,19 @@
                     <div class="metric-title">Exhaust Gas Temp</div>
                     <div class="metric-value"><span id="val-egt">0</span><span class="unit">°C</span></div>
                 </div>
+                
                 <div class="metric-card metric-card-wide">
-                    <div class="metric-title">Flight Control Surface Trim</div>
-                    <div class="metric-value" style="font-size: 14px; color: #94a3b8; margin-top: 4px; font-family: system-ui;">
-                        PITCH: <span id="val-pitch" style="color: #fff; font-family: monospace; font-weight: bold;">0.0°</span> | 
-                        ROLL: <span id="val-roll" style="color: #fff; font-family: monospace; font-weight: bold;">0.0°</span>
+                    <div>
+                        <div class="metric-title" style="color: #06b6d4;">Standard Plain Text</div>
+                        <div class="metric-value" style="font-size: 20px;"><span id="bytes-raw">0</span><span class="unit">BYTES</span></div>
+                    </div>
+                    <div>
+                        <div class="metric-title" style="color: #10b981;">Packed Encrypted</div>
+                        <div class="metric-value" style="font-size: 20px;"><span id="bytes-packed">0</span><span class="unit">BYTES</span></div>
+                    </div>
+                    <div>
+                        <div class="metric-title" style="color: #e11d48;">Overhead Saved</div>
+                        <div class="metric-value" style="font-size: 20px; color: #f43f5e;"><span id="bytes-reduction">0.0</span><span class="unit">%</span></div>
                     </div>
                 </div>
             </div>
@@ -302,17 +315,14 @@
     <script>
         const socket = io("http://127.0.0.1:5001", { transports: ["websocket", "polling"] });
 
-        // Initialize tactical map center matrix
         const map = L.map('map', {zoomControl: true}).setView([24.4330, 54.6511], 9);
         
         L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
             attribution: '&copy; OpenStreetMap &copy; CARTO'
         }).addTo(map);
 
-        // Force resize recalculation to protect against Leaflet zero-height display bug
         setTimeout(() => { map.invalidateSize(); }, 250);
 
-        // Standard Top-Down Aircraft SVG 
         const planeSVG = `
             <svg viewBox="0 0 24 24" width="36" height="36" style="pointer-events: none;">
                 <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L14 19v-5.5L21 16z"/>
@@ -333,7 +343,6 @@
         let flightMarker = L.marker([24.4330, 54.6511], {icon: initialIcon}).addTo(map);
         let flightPathLine = L.polyline([], {color: '#34d399', weight: 4, opacity: 0.85}).addTo(map);
 
-        // Utility helper to append live telemetry diagnosis steps inside our new terminal window
         function appendTriageLog(type, text, color) {
             const feed = document.getElementById('log-feed');
             const timestamp = new Date().toLocaleTimeString();
@@ -342,22 +351,27 @@
             log.style.borderLeftColor = color || "#0284c7";
             log.innerHTML = `<span class="log-time">[${timestamp}]</span> <strong style="color: ${color}">${type}:</strong> ${text}`;
             feed.appendChild(log);
-            feed.scrollTop = feed.scrollHeight; // Auto-scroll to lowest log entry
+            feed.scrollTop = feed.scrollHeight;
         }
 
         socket.on('ui_update', function(data) {
-            // Update gauges text values
+            // Update flight gauges
             document.getElementById('val-altitude').innerText = data.altitude.toLocaleString();
             document.getElementById('val-airspeed').innerText = data.airspeed;
             document.getElementById('val-hydraulic').innerText = data.hydraulic_psi;
             document.getElementById('val-egt').innerText = data.egt;
-            document.getElementById('val-pitch').innerText = data.pitch + '°';
-            document.getElementById('val-roll').innerText = data.roll + '°';
             document.getElementById('gps-display').innerText = data.latitude.toFixed(4) + "°N, " + data.longitude.toFixed(4) + "°E";
+
+            // 📊 UPDATE NEW METRIC LOG UNITS LIVE ON THE GRID
+            document.getElementById('bytes-raw').innerText = data.raw_size;
+            document.getElementById('bytes-packed').innerText = data.packed_size;
+            
+            // Execute the live data percentage savings formula
+            const savingsPercent = ((1 - (data.packed_size / data.raw_size)) * 100).toFixed(1);
+            document.getElementById('bytes-reduction').innerText = savingsPercent;
 
             const currentPosition = [data.latitude, data.longitude];
             
-            // Calculate ground-track tracking heading vector steps
             if (lastPosition) {
                 const dLat = currentPosition[0] - lastPosition[0];
                 const dLon = currentPosition[1] - lastPosition[1];
@@ -372,12 +386,10 @@
             }
             
             lastPosition = currentPosition;
-
             flightMarker.setLatLng(currentPosition);
             flightPathLine.addLatLng(currentPosition);
             map.panTo(currentPosition);
 
-            // Dynamic rotation mapping
             const planeNode = document.getElementById('plane-target-node');
             if (planeNode) {
                 planeNode.style.transform = `rotate(${smoothedHeading}deg)`;
@@ -390,7 +402,6 @@
             const badge = document.getElementById('status-badge');
             const hydWrapper = document.getElementById('hyd-value-wrapper');
             
-            // 📡 LOGICAL STATE DICTIONARY EVALUATION (Tracks system transitions dynamically)
             if (data.status === "CRUISE") {
                 if (currentStatusState !== "CRUISE") {
                     currentStatusState = "CRUISE";
@@ -405,7 +416,6 @@
                 hydWrapper.style.color = "#34d399";
                 flightPathLine.setStyle({color: '#34d399'});
             } else {
-                // Plane is in distress mode
                 if (data.altitude > 0) {
                     if (currentStatusState !== "DISTRESS") {
                         currentStatusState = "DISTRESS";
@@ -413,17 +423,15 @@
                         appendTriageLog("SYS_FAIL", "Hydraulic fluid backup line structural pressure drop detected.", "#f87171");
                         appendTriageLog("PROPULSION", "Engine EGT limits exceeding standard operating margins.", "#f87171");
                     }
-                    // Periodic log alerts tracking structural metrics down the crash sequence
                     if (Math.random() < 0.05) {
                         appendTriageLog("STREAM", `Transmitting encrypted positional metadata packets. Alt: ${data.altitude} FT.`, "#38bdf8");
                     }
                 } else {
-                    // Plane has touched down/impacted (Altitude is 0)
                     if (currentStatusState !== "IMPACT") {
                         currentStatusState = "IMPACT";
                         appendTriageLog("CRITICAL", "Terminal water ditching impact detected at coordinates.", "#ef4444");
                         appendTriageLog("SATCOM", "Link Lost: Submerged antenna array power line disconnected.", "#ef4444");
-                        appendTriageLog("GATEWAY", "SUCCESS: 100% of flight recorder bytes packed and stored in secure cloud cloud storage.", "#10b981");
+                        appendTriageLog("GATEWAY", "SUCCESS: 100% of flight recorder bytes packed and stored in secure cloud storage.", "#10b981");
                         appendTriageLog("STATUS", "--- LIVE STREAM TERMINATED. REPOSITORY SHUT DOWN ---", "#64748b");
                     }
                 }

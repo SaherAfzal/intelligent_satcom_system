@@ -100,14 +100,25 @@ if __name__ == "__main__":
             current_flag = 1 if sim.emergency_triggered else 0
             state_label = "NORMAL" if current_flag == 0 else "DISTRESS"
             
+            # 📐 COMPRESSION LOGIC: Calculate size of unoptimized plain text string 
+            raw_json_string = f"{current_flag},{data['latitude']},{data['longitude']},{data['altitude']},{data['airspeed']},{data['pitch']},{data['roll']},{data['hydraulic_psi']},{data['egt']}"
+            raw_size_bytes = len(raw_json_string.encode('utf-8'))
+
+            # Pack data using your binary bit-packing and cryptographic engine
             secure_packet = pack_telemetry_secure(
                 current_flag, data['latitude'], data['longitude'],
                 data['altitude'], data['airspeed'], data['pitch'], 
                 data['roll'], data['hydraulic_psi'], data['egt']
             )
             
-            sio.emit('telemetry_packet', secure_packet)
-            print(f"Tick {tick:04d} | STATE: {state_label} | GPS: {data['latitude']:.4f}N, {data['longitude']:.4f}E | Telemetry Streaming... ", end="\r")
+            # Encapsulate components into a unified pipeline network wrapper
+            payload_wrapper = {
+                "packed_packet": secure_packet,
+                "raw_size_bytes": raw_size_bytes
+            }
+            
+            sio.emit('telemetry_packet', payload_wrapper)
+            print(f"Tick {tick:04d} | STATE: {state_label} | Raw String: {raw_size_bytes}B -> Packed Binary: {len(secure_packet)}B | Streaming... ", end="\r")
             
             time.sleep(0.1)
             tick += 1

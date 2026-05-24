@@ -17,12 +17,16 @@ def index():
     return render_template('index.html')
 
 @socketio.on('telemetry_packet')
-def handle_telemetry(packet_bytes=None):
-    if packet_bytes is None:
+def handle_telemetry(payload_wrapper=None):
+    if payload_wrapper is None:
         return
 
     try:
-        # 1. Parse packet frame: First 16 bytes = Nonce, remaining 29 bytes = Encrypted Data
+        # 📐 EXTRACTION: Pull the packed telemetry byte array and raw size integer
+        packet_bytes = payload_wrapper["packed_packet"]
+        raw_size_bytes = payload_wrapper["raw_size_bytes"]
+
+        # 1. Parse packet frame: First 16 bytes = Nonce, remaining bytes = Encrypted Data
         nonce = packet_bytes[:16]
         encrypted_payload = packet_bytes[16:]
         
@@ -38,7 +42,7 @@ def handle_telemetry(packet_bytes=None):
         
         ui_status = "CRUISE" if status_flag == 0 else "DISTRESS"
         
-        # 4. Broadcast parameters down to your HTML template tracking listener
+        # 4. Broadcast parameters along with live payload sizing down to your UI tracking listener
         socketio.emit('ui_update', {
             "status": ui_status,
             "latitude": float(lat),
@@ -48,7 +52,9 @@ def handle_telemetry(packet_bytes=None):
             "pitch": round(pitch, 2),
             "roll": round(roll, 2),
             "hydraulic_psi": int(hydraulic_psi),
-            "egt": int(egt)
+            "egt": int(egt),
+            "raw_size": int(raw_size_bytes),
+            "packed_size": int(len(packet_bytes))  # Actual length over the network wire
         })
         
     except Exception as e:
