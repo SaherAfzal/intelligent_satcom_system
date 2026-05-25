@@ -30,6 +30,9 @@ class AircraftInstance:
         self.eta_mins = random.randint(120, 480)
         self.emergency_triggered = False
         self.failure_tick = random.randint(50, 75) if is_doomed else 999999
+        
+        # 🎲 FIX: Randomize failure signature for true variable diagnostics on doom target
+        self.failure_mode = random.choice(["HYD", "EGT"])
 
     def check_autonomous_limits(self):
         if not self.is_doomed or self.emergency_triggered:
@@ -45,14 +48,16 @@ class AircraftInstance:
         return self.emergency_triggered
 
     def step_simulation(self, tick):
+        # ⚠️ Degrade ONLY the chosen randomized failure asset path
         if self.is_doomed and tick >= self.failure_tick and not self.emergency_triggered:
-            self.hydraulic_psi -= random.uniform(115, 175)
-            self.egt += random.uniform(25, 45)
+            if self.failure_mode == "HYD":
+                self.hydraulic_psi -= random.uniform(140, 200)
+            else:
+                self.egt += random.uniform(35, 60)
 
         self.check_autonomous_limits()
 
         if not self.emergency_triggered:
-            # ✈️ CARRIER HEADING SEPARATION VECTORS
             if self.heading_mode == "NW":
                 self.latitude += 0.0012
                 self.longitude += 0.0008
@@ -62,13 +67,18 @@ class AircraftInstance:
             elif self.heading_mode == "W":
                 self.latitude -= 0.0005
                 self.longitude -= 0.0016
+            elif self.heading_mode == "SW":
+                self.latitude -= 0.0011
+                self.longitude -= 0.0009
+            elif self.heading_mode == "SE":
+                self.latitude -= 0.0006
+                self.longitude += 0.0014
 
             self.altitude = min(38000.0, self.altitude + random.uniform(60, 100))
             self.airspeed = min(475.0, self.airspeed + random.uniform(1, 4))
             self.pitch = 2.0 + random.uniform(-0.05, 0.05)
             self.roll = 0.2 + random.uniform(-0.1, 0.1)
             
-            # Simulated ETA Countdown
             if tick % 10 == 0 and self.eta_mins > 1:
                 self.eta_mins -= 1
             
@@ -76,15 +86,14 @@ class AircraftInstance:
                 self.hydraulic_psi = min(3050.0, max(2960.0, self.hydraulic_psi + random.uniform(-2, 2)))
                 self.egt = min(640.0, max(590.0, self.egt + random.uniform(-1, 1)))
         else:
-            # ⚠️ INDEPENDENT GADSS DISTRESS PROFILE
-            self.eta_mins = 0  # ETA voided on emergency declaration
+            self.eta_mins = 0  
             if self.altitude > 0:
                 self.airspeed = max(100.0, self.airspeed - random.uniform(8, 12))
                 speed_ratio = self.airspeed / 460.0
                 if self.heading_mode == "NW":
                     self.latitude += 0.0004 * speed_ratio
                     self.longitude += 0.0001 * speed_ratio
-                self.hydraulic_psi = max(150.0, self.hydraulic_psi - random.uniform(45, 65))
+                self.hydraulic_psi = max(0.0, self.hydraulic_psi - random.uniform(45, 65))
                 self.egt = min(980.0, self.egt + random.uniform(8, 13))
                 self.pitch = max(-24.0, self.pitch - random.uniform(1.5, 2.5))
                 self.altitude = max(0.0, self.altitude - random.uniform(95, 165))
@@ -143,11 +152,12 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"Error: {e}"); exit()
 
-    # 🗺️ THE UNIVERSAL FLEET MATRIX: Cross-Carrier Testing Array Layout
     fleet = [
-        AircraftInstance("EY-151", "Etihad Airways", "Boeing 777-300ER", "AUH", "ORD", 24.4330, 54.6511, "NW", is_doomed=True),
+        AircraftInstance("RX-151", "Riyadh Air", "Boeing 787-9 Dreamliner", "RUH", "ORD", 24.4330, 54.6511, "NW", is_doomed=True),
         AircraftInstance("EK-201", "Emirates", "Airbus A380-800", "DXB", "JFK", 24.4100, 54.6300, "NE", is_doomed=False),
-        AircraftInstance("QR-077", "Qatar Airways", "Boeing 787-9", "DOH", "LHR", 24.4500, 54.6800, "W", is_doomed=False)
+        AircraftInstance("QR-077", "Qatar Airways", "Boeing 777-300ER", "DOH", "LHR", 24.4500, 54.6800, "W", is_doomed=False),
+        AircraftInstance("QF-002", "Qantas", "Boeing 787-9", "SIN", "SYD", 24.3900, 54.6100, "SW", is_doomed=False),
+        AircraftInstance("EY-283", "Etihad Airways", "Airbus A350-1000", "AUH", "CDG", 24.4600, 54.7100, "SE", is_doomed=False)
     ]
 
     for plane in fleet:

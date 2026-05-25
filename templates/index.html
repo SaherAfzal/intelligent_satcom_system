@@ -23,9 +23,11 @@
             --accent-red: #f43f5e;
             
             /* Carrier Brand Matrix colors */
-            --color-etihad: #d4af37;
-            --color-emirates: #d71920;
-            --color-qatar: #8a1538;
+            --color-riyadh: #5c449c;   
+            --color-emirates: #d71920; 
+            --color-qatar: #8a1538;    
+            --color-qantas: #e11d48;   
+            --color-etihad: #d4af37;   
         }
 
         body { 
@@ -37,7 +39,6 @@
             background-image: radial-gradient(circle at 50% 0%, #111827 0%, var(--bg-main) 75%);
         }
 
-        /* Top Header Navigation Panel */
         .header-panel { 
             display: flex; 
             justify-content: space-between; 
@@ -81,7 +82,6 @@
             letter-spacing: 0.5px;
         }
         
-        /* Workspace Architecture Grid Layout */
         .workspace-layout { 
             display: grid; 
             grid-template-columns: 1.35fr 1.65fr; 
@@ -103,7 +103,7 @@
         
         #map { 
             width: 100%; 
-            min-height: 640px; 
+            min-height: 660px; 
             flex-grow: 1; 
             border-radius: 14px; 
             border: 1px solid rgba(255, 255, 255, 0.05); 
@@ -117,7 +117,6 @@
             height: 100%; 
         }
         
-        /* Unified Selector Deck Buttons */
         .fleet-selector-card { 
             background: var(--card-bg); 
             backdrop-filter: blur(12px);
@@ -128,61 +127,48 @@
         }
         
         .fleet-grid { 
-            display: flex; 
-            gap: 12px; 
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); 
+            gap: 10px; 
             margin-top: 10px; 
         }
         
         .fleet-btn { 
-            flex: 1; 
             background: rgba(255, 255, 255, 0.02); 
             border: 1px solid var(--card-border); 
             color: #94a3b8; 
-            padding: 14px; 
+            padding: 12px 10px; 
             border-radius: 12px; 
             cursor: pointer; 
             font-family: 'Inter', sans-serif; 
             font-weight: 600; 
-            font-size: 13px; 
+            font-size: 11px; 
             transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
             text-align: left;
-            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 65px;
         }
         
         .fleet-btn span { 
-            position: absolute;
-            right: 14px;
-            top: 15px;
-            font-size: 9px; 
-            padding: 3px 8px; 
-            border-radius: 6px; 
+            align-self: flex-end;
+            font-size: 8px; 
+            padding: 2px 6px; 
+            border-radius: 4px; 
             font-family: 'JetBrains Mono', monospace;
             font-weight: 700;
             background: rgba(255, 255, 255, 0.05);
             color: #cbd5e1;
+            margin-top: 6px;
         }
 
-        /* 🔄 FIX: Specific Dynamic Carrier Brand Active Selector Glows */
-        #btn-EY-151.active-focus { 
-            border-color: var(--color-etihad) !important; 
-            background: rgba(212, 175, 55, 0.08) !important; 
-            color: #ffffff; 
-            box-shadow: 0 0 20px rgba(212, 175, 55, 0.25); 
-        }
-        #btn-EK-201.active-focus { 
-            border-color: var(--color-emirates) !important; 
-            background: rgba(215, 25, 32, 0.08) !important; 
-            color: #ffffff; 
-            box-shadow: 0 0 20px rgba(215, 25, 32, 0.25); 
-        }
-        #btn-QR-077.active-focus { 
-            border-color: var(--color-qatar) !important; 
-            background: rgba(138, 21, 56, 0.08) !important; 
-            color: #ffffff; 
-            box-shadow: 0 0 20px rgba(138, 21, 56, 0.25); 
-        }
+        #btn-RX-151.active-focus { border-color: var(--color-riyadh) !important; background: rgba(92, 68, 156, 0.1) !important; color: #ffffff; box-shadow: 0 0 15px rgba(92, 68, 156, 0.35); }
+        #btn-EK-201.active-focus { border-color: var(--color-emirates) !important; background: rgba(215, 25, 32, 0.08) !important; color: #ffffff; box-shadow: 0 0 15px rgba(215, 25, 32, 0.25); }
+        #btn-QR-077.active-focus { border-color: var(--color-qatar) !important; background: rgba(138, 21, 56, 0.08) !important; color: #ffffff; box-shadow: 0 0 15px rgba(138, 21, 56, 0.25); }
+        #btn-QF-002.active-focus { border-color: var(--color-qantas) !important; background: rgba(225, 29, 72, 0.08) !important; color: #ffffff; box-shadow: 0 0 15px rgba(225, 29, 72, 0.25); }
+        #btn-EY-283.active-focus { border-color: var(--color-etihad) !important; background: rgba(212, 175, 55, 0.08) !important; color: #ffffff; box-shadow: 0 0 15px rgba(212, 175, 55, 0.25); }
         
-        /* Flight Information Manifest Panels */
         .spec-manifest-card { 
             display: grid; 
             grid-template-columns: repeat(4, 1fr); 
@@ -221,7 +207,6 @@
             margin-top: 4px; 
         }
 
-        /* Flight Level Core Instrument Metrics Grid */
         .metrics-grid { 
             display: grid; 
             grid-template-columns: 1fr 1fr; 
@@ -263,7 +248,6 @@
             letter-spacing: -0.5px;
         }
         
-        /* Live Incident Triage Logger Terminal Box */
         .triage-terminal { 
             background: #04060e; 
             border: 1px solid rgba(255, 255, 255, 0.04); 
@@ -299,7 +283,6 @@
             transform-origin: center center; 
         }
 
-        /* System Status Pulsing Indicators Animation Rules */
         @keyframes livePulse {
             0% { opacity: 0.4; }
             50% { opacity: 1; }
@@ -316,7 +299,7 @@
             <h1>Universal Carrier-Agnostic AOC Flight Tracker Core</h1>
             <p class="subtitle">Multi-Tenant Global Cryptographic Telemetry Network Pipeline (10Hz)</p>
         </div>
-        <div id="focus-badge">AIRCRAFT FOCUS NODE: EY-151</div>
+        <div id="focus-badge">AIRCRAFT FOCUS NODE: RX-151</div>
     </div>
 
     <div class="workspace-layout">
@@ -328,24 +311,26 @@
             <div class="fleet-selector-card">
                 <div class="metric-title" style="color: #94a3b8; margin-bottom: 4px;">Select Carrier Node Context View</div>
                 <div class="fleet-grid">
-                    <button class="fleet-btn active-focus" id="btn-EY-151" onclick="switchActiveFocus('EY-151')">EY-151 (Etihad)<span id="lbl-EY-151">CRUISE</span></button>
+                    <button class="fleet-btn active-focus" id="btn-RX-151" onclick="switchActiveFocus('RX-151')">RX-151 (Riyadh)<span id="lbl-RX-151">CRUISE</span></button>
                     <button class="fleet-btn" id="btn-EK-201" onclick="switchActiveFocus('EK-201')">EK-201 (Emirates)<span id="lbl-EK-201">CRUISE</span></button>
                     <button class="fleet-btn" id="btn-QR-077" onclick="switchActiveFocus('QR-077')">QR-077 (Qatar)<span id="lbl-QR-077">CRUISE</span></button>
+                    <button class="fleet-btn" id="btn-QF-002" onclick="switchActiveFocus('QF-002')">QF-002 (Qantas)<span id="lbl-QF-002">CRUISE</span></button>
+                    <button class="fleet-btn" id="btn-EY-283" onclick="switchActiveFocus('EY-283')">EY-283 (Etihad)<span id="lbl-EY-283">CRUISE</span></button>
                 </div>
             </div>
 
             <div class="spec-manifest-card">
                 <div class="spec-item-wide">
                     <div class="spec-label">Operating Airline</div>
-                    <div class="spec-value" id="spec-airline" style="color: var(--accent-cyan);">Etihad Airways</div>
+                    <div class="spec-value" id="spec-airline" style="color: var(--accent-cyan);">Riyadh Air</div>
                 </div>
                 <div class="spec-item-wide">
                     <div class="spec-label">Airframe Hull Model</div>
-                    <div class="spec-value" id="spec-airframe">Boeing 777-300ER</div>
+                    <div class="spec-value" id="spec-airframe">Boeing 787-9 Dreamliner</div>
                 </div>
                 <div class="spec-item">
                     <div class="spec-label">Origin</div>
-                    <div class="spec-value" id="spec-dep" style="color: #f59e0b; font-family: 'JetBrains Mono';">AUH</div>
+                    <div class="spec-value" id="spec-dep" style="color: #f59e0b; font-family: 'JetBrains Mono';">RUH</div>
                 </div>
                 <div class="spec-item">
                     <div class="spec-label">Destination</div>
@@ -392,11 +377,12 @@
 
         const planeSVG = `<svg viewBox="0 0 24 24" width="28" height="28"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L14 19v-5.5L21 16z"/></svg>`;
 
-        let activeFlightFocus = "EY-151";
+        let activeFlightFocus = "RX-151";
         let fleetData = {};
         let fleetMarkers = {};
         let fleetPaths = {};
         let headingMemory = {};
+        let diagnosticLayers = []; // Cache tracking list for ephemeral emergency layers
 
         function appendTriageLog(flightId, type, text, color) {
             const feed = document.getElementById('log-feed');
@@ -426,8 +412,11 @@
                 document.getElementById('spec-cause').innerText = (d.predicted_cause !== "N/A") ? d.predicted_cause : "ANALYSIS PENDING ... (STREAM NOMINAL)";
                 document.getElementById('spec-cause').style.color = (d.predicted_cause !== "N/A") ? "var(--accent-red)" : "#94a3b8";
                 
+                // 🔄 FIX: Clear popup windows and diagnostic shapes if user clicks a healthy flight channel
                 if (d.status === "CRUISE") {
                     map.closePopup(); 
+                    diagnosticLayers.forEach(layer => map.removeLayer(layer));
+                    diagnosticLayers = [];
                 }
 
                 renderGaugeMetrics(d);
@@ -473,7 +462,11 @@
             }
 
             if (!fleetMarkers[id]) {
-                const planeColor = (id === "EY-151") ? "var(--color-etihad)" : (id === "EK-201") ? "var(--accent-cyan)" : "#a855f7";
+                const planeColor = (id === "RX-151") ? "var(--color-riyadh)" : 
+                                   (id === "EK-201") ? "var(--accent-cyan)" : 
+                                   (id === "QR-077") ? "#a855f7" :
+                                   (id === "QF-002") ? "var(--color-qantas)" : "var(--color-etihad)";
+                                   
                 fleetMarkers[id] = L.marker(currentPos, {
                     icon: L.divIcon({
                         html: `<div id="node-${id}" class="plane-element" style="transform:rotate(${angle}deg); fill:${planeColor}; filter: drop-shadow(0 0 4px ${planeColor})">${planeSVG}</div>`,
@@ -502,7 +495,9 @@
             }
 
             if (data.lkp_radius > 0) {
-                L.circle(currentPos, { color: 'var(--accent-red)', fillColor: 'var(--accent-red)', fillOpacity: 0.1, radius: data.lkp_radius, weight: 1.5, dashArray: '4,6' }).addTo(map);
+                const recoveryCircle = L.circle(currentPos, { color: 'var(--accent-red)', fillColor: 'var(--accent-red)', fillOpacity: 0.1, radius: data.lkp_radius, weight: 1.5, dashArray: '4,6' }).addTo(map);
+                diagnosticLayers.push(recoveryCircle); // Cache reference to clear layer context dynamically
+                
                 appendTriageLog(id, "RADAR LOSS", `SATCOM Carrier Signal Severed. Kinematic crash grid rendered.`, "var(--accent-red)");
                 if (data.predicted_cause !== "N/A") {
                     appendTriageLog(id, "FORENSIC DIAGNOSIS", `${data.predicted_cause}`, "#ffffff");
