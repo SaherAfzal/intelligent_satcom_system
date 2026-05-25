@@ -3,469 +3,266 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mission Control - Secure SATCOM Tactical Triage</title>
+    <title>Universal AOC Control Room - Multi-Carrier Interface</title>
     
     <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
-    
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
     
     <style>
-        body {
-            background-color: #020617;
-            color: #f8fafc;
-            font-family: system-ui, -apple-system, sans-serif;
-            margin: 0;
-            padding: 24px;
-            transition: background-color 0.5s ease;
-        }
-        .header-panel {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background-color: #0f172a;
-            padding: 24px;
-            border-radius: 16px;
-            border: 1px solid #1e293b;
-            margin-bottom: 16px;
-        }
-        h1 {
-            margin: 0;
-            font-size: 24px;
-            font-weight: 900;
-            letter-spacing: 1px;
-            color: #f1f5f9;
-        }
-        .subtitle {
-            color: #06b6d4;
-            font-size: 12px;
-            font-family: monospace;
-            margin: 4px 0 0 0;
-            text-transform: uppercase;
-            letter-spacing: 2px;
-        }
-        #status-badge {
-            padding: 10px 20px;
-            border-radius: 12px;
-            font-size: 11px;
-            font-weight: 900;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-            background-color: rgba(6, 78, 59, 0.4);
-            color: #34d399;
-            border: 1px solid rgba(52, 211, 153, 0.3);
-            transition: all 0.3s ease;
-        }
-
-        /* Flight Information Manifest Grid Styles */
-        .manifest-panel {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-            gap: 16px;
-            background-color: rgba(15, 23, 42, 0.6);
-            border: 1px solid #1e293b;
-            padding: 16px 24px;
-            border-radius: 16px;
-            margin-bottom: 24px;
-        }
-        .manifest-item {
-            display: flex;
-            flex-direction: column;
-        }
-        .manifest-label {
-            font-size: 9px;
-            font-weight: bold;
-            color: #475569;
-            text-transform: uppercase;
-            letter-spacing: 1.5px;
-            font-family: monospace;
-        }
-        .manifest-value {
-            font-size: 15px;
-            font-weight: 700;
-            color: #cbd5e1;
-            margin-top: 4px;
-        }
+        body { background-color: #020617; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 24px; }
+        .header-panel { display: flex; justify-content: space-between; align-items: center; background-color: #0f172a; padding: 20px 24px; border-radius: 16px; border: 1px solid #1e293b; margin-bottom: 16px; }
+        h1 { margin: 0; font-size: 20px; font-weight: 900; letter-spacing: 1px; color: #f1f5f9; }
+        .subtitle { color: #06b6d4; font-size: 11px; font-family: monospace; margin: 4px 0 0 0; text-transform: uppercase; letter-spacing: 2px; }
+        #focus-badge { padding: 8px 16px; border-radius: 10px; font-size: 11px; font-weight: bold; background: #1e293b; border: 1px solid #334155; color: #cbd5e1; }
         
-        /* Workspace Structure Layout Frame */
-        .workspace-layout {
-            display: grid;
-            grid-template-columns: 1.7fr 1.3fr;
-            gap: 24px;
-            height: calc(100vh - 280px);
-            min-height: 540px;
-        }
-        @media (max-width: 1024px) {
-            .workspace-layout {
-                grid-template-columns: 1fr;
-                height: auto;
-            }
-        }
+        /* 🔄 FIX: Height changed to auto to prevent sidebar vertical compression layout squeezing */
+        .workspace-layout { display: grid; grid-template-columns: 1.35fr 1.65fr; gap: 20px; height: auto; min-height: 560px; }
+        .map-container { background-color: rgba(15, 23, 42, 0.4); border: 1px solid #1e293b; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; }
+        #map { width: 100%; min-height: 580px; flex-grow: 1; border-radius: 12px; border: 1px solid #1e293b; background-color: #0c101f; }
         
-        /* Radar System Box */
-        .map-container {
-            background-color: rgba(15, 23, 42, 0.4);
-            border: 1px solid #1e293b;
-            border-radius: 16px;
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-        }
-        .map-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 12px;
-        }
-        #map {
-            width: 100%;
-            flex-grow: 1;
-            border-radius: 12px;
-            border: 1px solid #1e293b;
-            background-color: #0c101f;
-        }
+        .sidebar-deck { display: flex; flex-direction: column; gap: 14px; height: 100%; }
         
-        /* Right Side Split Deck Container */
-        .sidebar-deck {
-            display: grid;
-            grid-template-rows: 1.7fr 1.3fr;
-            gap: 16px;
-            height: 100%;
-        }
-
-        .metrics-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 12px;
-        }
-        .metric-card {
-            background-color: rgba(15, 23, 42, 0.4);
-            border: 1px solid #1e293b;
-            border-radius: 12px;
-            padding: 12px 16px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-        }
-        .metric-card-wide {
-            grid-column: span 2;
-            display: grid;
-            grid-template-columns: 1fr 1fr 1fr;
-            gap: 8px;
-            background-color: rgba(6, 182, 212, 0.03);
-            border-color: rgba(6, 182, 212, 0.15);
-        }
-        .metric-title {
-            font-size: 9px;
-            font-weight: bold;
-            color: #64748b;
-            text-transform: uppercase;
-            letter-spacing: 1.5px;
-            font-family: monospace;
-        }
-        .metric-value {
-            font-size: 24px;
-            font-weight: 900;
-            font-family: monospace;
-            margin-top: 2px;
-            color: #e2e8f0;
-        }
-        .unit {
-            font-size: 12px;
-            color: #64748b;
-            font-weight: normal;
-            margin-left: 2px;
-        }
-
-        /* SATCOM Diagnostic Log Terminal Styles */
-        .triage-terminal {
-            background-color: #020617;
-            border: 1px solid #1e293b;
-            border-radius: 14px;
-            padding: 16px;
-            display: flex;
-            flex-direction: column;
-            box-shadow: inset 0 0 20px rgba(0,0,0,0.6);
-        }
-        .terminal-feed {
-            flex-grow: 1;
-            overflow-y: auto;
-            font-family: monospace;
-            font-size: 11px;
-            color: #38bdf8;
-            line-height: 1.5;
-            padding-right: 4px;
-        }
-        .log-entry {
-            margin-bottom: 6px;
-            border-left: 2px solid #0369a1;
-            padding-left: 6px;
-        }
-        .log-time {
-            color: #64748b;
-            margin-right: 6px;
-        }
+        .fleet-selector-card { background: rgba(15, 23, 42, 0.6); border: 1px solid #1e293b; border-radius: 14px; padding: 14px; }
+        .fleet-grid { display: flex; gap: 10px; margin-top: 8px; }
+        .fleet-btn { flex: 1; background: #0f172a; border: 1px solid #1e293b; color: #94a3b8; padding: 12px; border-radius: 10px; cursor: pointer; font-family: monospace; font-weight: bold; font-size: 12px; }
+        .fleet-btn span { display: block; margin-top: 4px; font-size: 9px; padding: 2px 4px; border-radius: 4px; text-align: center; background: #1e293b; }
+        .fleet-btn.active-focus { border-color: #06b6d4; background: rgba(6, 182, 212, 0.05); color: #f1f5f9; }
         
-        /* Vector Plane Transform Wrapper */
-        .plane-element {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            width: 40px;
-            height: 40px;
-            transform-origin: center center;
-        }
+        .spec-manifest-card { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; background: rgba(15, 23, 42, 0.4); border: 1px solid #1e293b; padding: 14px 16px; border-radius: 12px; }
+        .spec-item { display: flex; flex-direction: column; }
+        .spec-item-wide { grid-column: span 2; display: flex; flex-direction: column; }
+        .spec-item-full { grid-column: span 4; display: flex; flex-direction: column; border-top: 1px solid #1e293b; padding-top: 8px; margin-top: 4px; }
+        .spec-label { font-size: 9px; font-weight: bold; color: #475569; text-transform: uppercase; letter-spacing: 1px; font-family: monospace; }
+        .spec-value { font-size: 13px; font-weight: 700; color: #cbd5e1; margin-top: 2px; }
 
-        @keyframes alert-pulse {
-            0%, 100% { background-color: #020617; }
-            50% { background-color: #1c0707; }
-        }
-        .distress-active {
-            animation: alert-pulse 2s infinite ease-in-out;
-        }
+        .metrics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .metric-card { background-color: rgba(15, 23, 42, 0.4); border: 1px solid #1e293b; border-radius: 12px; padding: 12px 16px; }
+        .metric-card-wide { grid-column: span 2; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; background-color: rgba(6, 182, 212, 0.02); }
+        .metric-title { font-size: 9px; font-weight: bold; color: #64748b; text-transform: uppercase; letter-spacing: 1px; font-family: monospace; }
+        .metric-value { font-size: 22px; font-weight: 900; font-family: monospace; margin-top: 2px; }
+        
+        /* 🔄 FIX: Height expanded to 180px to safely clear all overflow log items without box truncation */
+        .triage-terminal { background-color: #020617; border: 1px solid #1e293b; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; height: 180px; }
+        .terminal-feed { flex-grow: 1; overflow-y: auto; font-family: monospace; font-size: 11px; color: #38bdf8; }
+        .log-entry { margin-bottom: 4px; border-left: 2px solid #0369a1; padding-left: 6px; }
+        .plane-element { display: flex; justify-content: center; align-items: center; width: 40px; height: 40px; transform-origin: center center; }
     </style>
 </head>
 <body>
 
     <div class="header-panel">
         <div>
-            <h1>MISSION CONTROL GADSS SECURE SATCOM</h1>
-            <p class="subtitle">Real-Time Cryptographic Edge Telemetry Stream via ChaCha20</p>
+            <h1>UNIVERSAL CARRIER-AGNOSTIC AOC FLIGHT TRACKER CORE</h1>
+            <p class="subtitle">Multi-Tenant Global Cryptographic Telemetry Network Pipeline (10Hz)</p>
         </div>
-        <div id="status-badge">AIRCRAFT STATUS: LINK ESTABLISHED (CRUISE)</div>
-    </div>
-
-    <div class="manifest-panel">
-        <div class="manifest-item">
-            <div class="manifest-label">Airline Identifier</div>
-            <div class="manifest-value" style="color: #06b6d4;">Etihad Airways</div>
-        </div>
-        <div class="manifest-item">
-            <div class="manifest-label">Flight Number</div>
-            <div class="manifest-value" style="font-family: monospace; font-weight: bold;">EY-151</div>
-        </div>
-        <div class="manifest-item">
-            <div class="manifest-label">Aircraft Type</div>
-            <div class="manifest-value">Boeing 777-300ER</div>
-        </div>
-        <div class="manifest-item">
-            <div class="manifest-label">Departure Port</div>
-            <div class="manifest-value">AUH (Abu Dhabi Intl)</div>
-        </div>
-        <div class="manifest-item">
-            <div class="manifest-label">Destination Port</div>
-            <div class="manifest-value">ORD (Chicago O'Hare)</div>
-        </div>
+        <div id="focus-badge">AIRCRAFT VIEW: EY-151</div>
     </div>
 
     <div class="workspace-layout">
-        
         <div class="map-container">
-            <div class="map-header">
-                <div class="metric-title">Live Geographical Fleet Operations Grid</div>
-                <div id="gps-display" style="font-family: monospace; font-size: 11px; color: #06b6d4;">Acquiring Satellites...</div>
-            </div>
             <div id="map"></div>
         </div>
 
         <div class="sidebar-deck">
-            
-            <div class="metrics-grid">
-                <div class="metric-card">
-                    <div class="metric-title">Altitude Profile</div>
-                    <div class="metric-value"><span id="val-altitude">0.0</span><span class="unit">FT</span></div>
+            <div class="fleet-selector-card">
+                <div class="metric-title" style="color: #94a3b8;">Select Carrier Node Context View</div>
+                <div class="fleet-grid">
+                    <button class="fleet-btn active-focus" id="btn-EY-151" onclick="switchActiveFocus('EY-151')">EY-151 (Etihad)<span id="lbl-EY-151">CRUISE</span></button>
+                    <button class="fleet-btn" id="btn-EK-201" onclick="switchActiveFocus('EK-201')">EK-201 (Emirates)<span id="lbl-EK-201">CRUISE</span></button>
+                    <button class="fleet-btn" id="btn-QR-077" onclick="switchActiveFocus('QR-077')">QR-077 (Qatar)<span id="lbl-QR-077">CRUISE</span></button>
                 </div>
-                <div class="metric-card">
-                    <div class="metric-title">Indicated Airspeed</div>
-                    <div class="metric-value"><span id="val-airspeed">0.0</span><span class="unit">KT</span></div>
+            </div>
+
+            <div class="spec-manifest-card">
+                <div class="spec-item-wide">
+                    <div class="spec-label">Operating Airline</div>
+                    <div class="spec-value" id="spec-airline" style="color: #06b6d4;">Etihad Airways</div>
                 </div>
-                <div class="metric-card">
-                    <div class="metric-title">Hydraulic Pressure</div>
-                    <div class="metric-value" id="hyd-value-wrapper" style="color: #34d399;"><span id="val-hydraulic">3000.0</span><span class="unit">PSI</span></div>
+                <div class="spec-item-wide">
+                    <div class="spec-label">Airframe Hull Model</div>
+                    <div class="spec-value" id="spec-airframe">Boeing 777-300ER</div>
                 </div>
-                <div class="metric-card">
-                    <div class="metric-title">Exhaust Gas Temp</div>
-                    <div class="metric-value"><span id="val-egt">0</span><span class="unit">°C</span></div>
+                <div class="spec-item">
+                    <div class="spec-label">Route Origin</div>
+                    <div class="spec-value" id="spec-dep" style="color: #eab308; font-family: monospace;">AUH</div>
+                </div>
+                <div class="spec-item">
+                    <div class="spec-label">Destination</div>
+                    <div class="spec-value" id="spec-arr" style="color: #eab308; font-family: monospace;">ORD</div>
+                </div>
+                <div class="spec-item-wide">
+                    <div class="spec-label">Estimated Time Aloft</div>
+                    <div class="spec-value" id="spec-eta" style="font-family: monospace;">--- Mins</div>
                 </div>
                 
+                <div class="spec-item-full">
+                    <div class="spec-label" style="color: #94a3b8;">Automated Accident Investigation Root Cause Classification</div>
+                    <div class="spec-value" id="spec-cause" style="color: #e2e8f0; font-family: monospace; font-size: 11px;">ANALYSIS PENDING ... (STREAM NOMINAL)</div>
+                </div>
+            </div>
+            
+            <div class="metrics-grid">
+                <div class="metric-card"><div class="metric-title">Altitude Profile</div><div class="metric-value" id="val-altitude">0</div></div>
+                <div class="metric-card"><div class="metric-title">Indicated Airspeed</div><div class="metric-value" id="val-airspeed">0</div></div>
+                <div class="metric-card"><div class="metric-title">Hydraulic Pressure</div><div class="metric-value" id="val-hydraulic" style="color:#34d399;">3000</div></div>
+                <div class="metric-card"><div class="metric-title">Exhaust Gas Temp</div><div class="metric-value" id="val-egt">0</div></div>
+                
                 <div class="metric-card metric-card-wide">
-                    <div>
-                        <div class="metric-title" style="color: #06b6d4;">Standard Plain Text</div>
-                        <div class="metric-value" style="font-size: 20px;"><span id="bytes-raw">0</span><span class="unit">BYTES</span></div>
-                    </div>
-                    <div>
-                        <div class="metric-title" style="color: #10b981;">Packed Encrypted</div>
-                        <div class="metric-value" style="font-size: 20px;"><span id="bytes-packed">0</span><span class="unit">BYTES</span></div>
-                    </div>
-                    <div>
-                        <div class="metric-title" style="color: #e11d48;">Overhead Saved</div>
-                        <div class="metric-value" style="font-size: 20px; color: #f43f5e;"><span id="bytes-reduction">0.0</span><span class="unit">%</span></div>
-                    </div>
+                    <div><div class="metric-title" style="color:#06b6d4;">Raw Plain Text</div><div class="metric-value" style="font-size:18px;" id="bytes-raw">0</div></div>
+                    <div><div class="metric-title" style="color:#10b981;">Secure Packed</div><div class="metric-value" style="font-size:18px;" id="bytes-packed">0</div></div>
+                    <div><div class="metric-title" style="color:#e11d48;">Overhead Saved</div><div class="metric-value" style="font-size:18px; color:#f43f5e;" id="bytes-reduction">0%</div></div>
                 </div>
             </div>
 
             <div class="triage-terminal">
-                <div class="metric-title" style="margin-bottom: 8px; color: #94a3b8;">📡 Live SATCOM Telemetry Incident Triage Feed</div>
-                <div class="terminal-feed" id="log-feed">
-                    <div class="log-entry" style="border-left-color: #10b981;"><span class="log-time">[BOOT]</span> Secure link synced with EY-151 avionics core...</div>
-                </div>
+                <div class="metric-title" style="margin-bottom:6px;">📡 Operations Gateway Live Fleet Incident Feed</div>
+                <div class="terminal-feed" id="log-feed"></div>
             </div>
-
         </div>
     </div>
 
     <script>
         const socket = io("http://127.0.0.1:5001", { transports: ["websocket", "polling"] });
+        const map = L.map('map').setView([24.4330, 54.6511], 9);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; CARTO' }).addTo(map);
 
-        const map = L.map('map', {zoomControl: true}).setView([24.4330, 54.6511], 9);
-        
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-            attribution: '&copy; OpenStreetMap &copy; CARTO'
-        }).addTo(map);
+        const planeSVG = `<svg viewBox="0 0 24 24" width="30" height="30"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L14 19v-5.5L21 16z"/></svg>`;
 
-        setTimeout(() => { map.invalidateSize(); }, 250);
+        let activeFlightFocus = "EY-151";
+        let fleetData = {};
+        let fleetMarkers = {};
+        let fleetPaths = {};
+        let headingMemory = {};
 
-        const planeSVG = `
-            <svg viewBox="0 0 24 24" width="36" height="36" style="pointer-events: none;">
-                <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L14 19v-5.5L21 16z"/>
-            </svg>
-        `;
-
-        const initialIcon = L.divIcon({
-            html: `<div id="plane-target-node" class="plane-element" style="transform: rotate(45deg);"><div style="fill: #34d399;">${planeSVG}</div></div>`,
-            className: '',
-            iconSize: [40, 40],
-            iconAnchor: [20, 20]
-        });
-
-        let lastPosition = null;
-        let smoothedHeading = 45;
-        let currentStatusState = "INIT";
-
-        let flightMarker = L.marker([24.4330, 54.6511], {icon: initialIcon}).addTo(map);
-        let flightPathLine = L.polyline([], {color: '#34d399', weight: 4, opacity: 0.85}).addTo(map);
-
-        function appendTriageLog(type, text, color) {
+        function appendTriageLog(flightId, type, text, color) {
             const feed = document.getElementById('log-feed');
-            const timestamp = new Date().toLocaleTimeString();
             const log = document.createElement('div');
             log.className = "log-entry";
             log.style.borderLeftColor = color || "#0284c7";
-            log.innerHTML = `<span class="log-time">[${timestamp}]</span> <strong style="color: ${color}">${type}:</strong> ${text}`;
+            log.innerHTML = `<span style="color:#64748b;">[${flightId}]</span> <strong style="color:${color}">${type}:</strong> ${text}`;
             feed.appendChild(log);
             feed.scrollTop = feed.scrollHeight;
         }
 
-        socket.on('ui_update', function(data) {
-            // Update flight gauges
-            document.getElementById('val-altitude').innerText = data.altitude.toLocaleString();
-            document.getElementById('val-airspeed').innerText = data.airspeed;
-            document.getElementById('val-hydraulic').innerText = data.hydraulic_psi;
-            document.getElementById('val-egt').innerText = data.egt;
-            document.getElementById('gps-display').innerText = data.latitude.toFixed(4) + "°N, " + data.longitude.toFixed(4) + "°E";
+        function switchActiveFocus(flightId) {
+            activeFlightFocus = flightId;
+            document.getElementById('focus-badge').innerText = `AIRCRAFT VIEW: ${flightId}`;
+            
+            document.querySelectorAll('.fleet-btn').forEach(btn => btn.classList.remove('active-focus'));
+            document.getElementById(`btn-${flightId}`).classList.add('active-focus');
+            
+            if (fleetData[flightId]) {
+                const d = fleetData[flightId];
+                document.getElementById('spec-airline').innerText = d.airline;
+                document.getElementById('spec-airframe').innerText = d.airframe;
+                document.getElementById('spec-dep').innerText = d.dep;
+                document.getElementById('spec-arr').innerText = d.arr;
+                document.getElementById('spec-eta').innerText = (d.status === "CRUISE") ? `${d.eta} Mins` : "TERMINATED";
+                
+                document.getElementById('spec-cause').innerText = (d.predicted_cause !== "N/A") ? d.predicted_cause : "ANALYSIS PENDING ... (STREAM NOMINAL)";
+                document.getElementById('spec-cause').style.color = (d.predicted_cause !== "N/A") ? "#f43f5e" : "#e2e8f0";
+                
+                // 🔄 UI Polish: Contextual layout map cleanup on focus toggle
+                if (d.status === "CRUISE") {
+                    map.closePopup(); 
+                }
 
-            // 📊 UPDATE NEW METRIC LOG UNITS LIVE ON THE GRID
+                renderGaugeMetrics(d);
+                map.panTo([d.latitude, d.longitude]);
+            }
+        }
+
+        function renderGaugeMetrics(data) {
+            document.getElementById('val-altitude').innerText = data.altitude.toLocaleString() + " FT";
+            document.getElementById('val-airspeed').innerText = data.airspeed + " KT";
+            document.getElementById('val-hydraulic').innerText = data.hydraulic_psi + " PSI";
+            document.getElementById('val-egt').innerText = data.egt + " °C";
             document.getElementById('bytes-raw').innerText = data.raw_size;
             document.getElementById('bytes-packed').innerText = data.packed_size;
             
-            // Execute the live data percentage savings formula
-            const savingsPercent = ((1 - (data.packed_size / data.raw_size)) * 100).toFixed(1);
-            document.getElementById('bytes-reduction').innerText = savingsPercent;
+            const savings = ((1 - (data.packed_size / data.raw_size)) * 100).toFixed(1);
+            document.getElementById('bytes-reduction').innerText = savings + "%";
+            document.getElementById('val-hydraulic').style.color = (data.hydraulic_psi > 1800) ? "#34d399" : "#f87171";
+        }
 
-            const currentPosition = [data.latitude, data.longitude];
-            
-            if (lastPosition) {
-                const dLat = currentPosition[0] - lastPosition[0];
-                const dLon = currentPosition[1] - lastPosition[1];
-                
+        socket.on('ui_update', function(data) {
+            const id = data.flight_id;
+            let oldData = fleetData[id];
+            fleetData[id] = data;
+
+            const lbl = document.getElementById(`lbl-${id}`);
+            if (lbl) {
+                lbl.innerText = data.status;
+                lbl.style.background = (data.status === "CRUISE") ? "rgba(16,185,129,0.15)" : "rgba(239,68,68,0.2)";
+                lbl.style.color = (data.status === "CRUISE") ? "#10b981" : "#f43f5e";
+            }
+
+            const currentPos = [data.latitude, data.longitude];
+            let angle = headingMemory[id] || 45;
+            if (oldData) {
+                const dLat = data.latitude - oldData.latitude;
+                const dLon = data.longitude - oldData.longitude;
                 if (Math.abs(dLat) > 0.00001 || Math.abs(dLon) > 0.00001) {
-                    const targetHeading = (Math.atan2(dLat, dLon) * (180 / Math.PI) * -1) + 90;
-                    let angleDiff = targetHeading - smoothedHeading;
-                    while (angleDiff < -180) angleDiff += 360;
-                    while (angleDiff > 180) angleDiff -= 360;
-                    smoothedHeading += angleDiff * 0.2;
+                    angle = (Math.atan2(dLat, dLon) * (180 / Math.PI) * -1) + 90;
+                    headingMemory[id] = angle;
                 }
             }
-            
-            lastPosition = currentPosition;
-            flightMarker.setLatLng(currentPosition);
-            flightPathLine.addLatLng(currentPosition);
-            map.panTo(currentPosition);
 
-            // 🎯 PILLAR 3: LAST KNOWN POSITION DEBRIS FIELD PREDICTOR RADAR RING
-            if (data.lkp_radius > 0) {
-                L.circle(currentPosition, {
-                    color: '#ef4444',
-                    fillColor: '#f87171',
-                    fillOpacity: 0.25,
-                    radius: data.lkp_radius,
-                    weight: 2,
-                    dashArray: '5, 5'
+            if (!fleetMarkers[id]) {
+                const planeColor = (id === "EY-151") ? "#38bdf8" : (id === "EK-201") ? "#10b981" : "#f43f5e";
+                fleetMarkers[id] = L.marker(currentPos, {
+                    icon: L.divIcon({
+                        html: `<div id="node-${id}" class="plane-element" style="transform:rotate(${angle}deg); fill:${planeColor}">${planeSVG}</div>`,
+                        className: '', iconSize: [40, 40], iconAnchor: [20, 20]
+                    })
                 }).addTo(map);
 
-                L.popup()
-                    .setLatLng(currentPosition)
-                    .setContent(`<b style="color: #ef4444;">🎯 GADSS LKP TARGET AREA</b><br>Predicted Search Radius: ${Math.round(data.lkp_radius)}m`)
-                    .openOn(map);
+                fleetPaths[id] = L.polyline([], {color: planeColor, weight: 3, opacity: 0.4}).addTo(map);
+                appendTriageLog(id, "SATCOM", `${data.airline} link established. Ingesting manifest metadata vectors.`, "#10b981");
             }
 
-            const planeNode = document.getElementById('plane-target-node');
-            if (planeNode) {
-                planeNode.style.transform = `rotate(${smoothedHeading}deg)`;
-                const fillContainer = planeNode.querySelector('div');
-                if (fillContainer) {
-                    fillContainer.style.fill = (data.status === "CRUISE") ? "#34d399" : "#f87171";
+            fleetMarkers[id].setLatLng(currentPos);
+            fleetPaths[id].addLatLng(currentPos);
+
+            const node = document.getElementById(`node-${id}`);
+            if (node) {
+                node.style.transform = `rotate(${angle}deg)`;
+                if (data.status !== "CRUISE") node.style.fill = "#ef4444";
+            }
+
+            if (oldData && oldData.status === "CRUISE" && data.status === "DISTRESS") {
+                appendTriageLog(id, "⚠️ GADSS ALERT", `Autonomous emergency tracking cascade deployed! Status -> DISTRESS`, "#ef4444");
+            }
+
+            if (data.lkp_radius > 0) {
+                L.circle(currentPos, { color: '#ef4444', fillColor: '#f87171', fillOpacity: 0.15, radius: data.lkp_radius, weight: 1.5, dashArray: '4,4' }).addTo(map);
+                appendTriageLog(id, "🎯 RADAR LKP", `SATCOM Antenna Terminated. Error ellipse drawn.`, "#f43f5e");
+                if (data.predicted_cause !== "N/A") {
+                    appendTriageLog(id, "🔍 CORE INQUEST", `Automated Diagnostic Cause: ${data.predicted_cause}`, "#f1f5f9");
+                }
+                if (activeFlightFocus === id) {
+                    L.popup().setLatLng(currentPos).setContent(`<b style="color:#ef4444;">🎯 GADSS LKP RECOVERY ZONE (${id})</b><br>Search Radius: ${Math.round(data.lkp_radius)}m`).openOn(map);
                 }
             }
 
-            const badge = document.getElementById('status-badge');
-            const hydWrapper = document.getElementById('hyd-value-wrapper');
-            
-            if (data.status === "CRUISE") {
-                if (currentStatusState !== "CRUISE") {
-                    currentStatusState = "CRUISE";
-                    appendTriageLog("SATCOM", "ChaCha20 cryptographic streaming channel established at 10Hz.", "#10b981");
-                    appendTriageLog("AVIONICS", "All parameters nominal. Flight profile reporting standard climb.", "#10b981");
-                }
-                badge.innerText = "AIRCRAFT STATUS: LINK ESTABLISHED (CRUISE)";
-                badge.style.backgroundColor = "rgba(6, 78, 59, 0.4)";
-                badge.style.color = "#34d399";
-                badge.style.borderColor = "rgba(52, 211, 153, 0.3)";
-                document.body.classList.remove('distress-active');
-                hydWrapper.style.color = "#34d399";
-                flightPathLine.setStyle({color: '#34d399'});
-            } else {
-                if (data.altitude > 0) {
-                    if (currentStatusState !== "DISTRESS") {
-                        currentStatusState = "DISTRESS";
-                        appendTriageLog("MAYDAY", "Automated emergency telemetry cascade initiated via GADSS rules!", "#ef4444");
-                        appendTriageLog("SYS_FAIL", "Hydraulic fluid backup line structural pressure drop detected.", "#f87171");
-                        appendTriageLog("PROPULSION", "Engine EGT limits exceeding standard operating margins.", "#f87171");
-                    }
-                    if (Math.random() < 0.05) {
-                        appendTriageLog("STREAM", `Transmitting encrypted positional metadata packets. Alt: ${data.altitude} FT.`, "#38bdf8");
-                    }
+            if (activeFlightFocus === id) {
+                document.getElementById('spec-airline').innerText = data.airline;
+                document.getElementById('spec-airframe').innerText = data.airframe;
+                document.getElementById('spec-dep').innerText = data.dep;
+                document.getElementById('spec-arr').innerText = data.arr;
+                document.getElementById('spec-eta').innerText = (data.status === "CRUISE") ? `${data.eta} Mins` : "TERMINATED";
+                
+                if (data.predicted_cause !== "N/A") {
+                    document.getElementById('spec-cause').innerText = data.predicted_cause;
+                    document.getElementById('spec-cause').style.color = "#f43f5e";
                 } else {
-                    if (currentStatusState !== "IMPACT") {
-                        currentStatusState = "IMPACT";
-                        appendTriageLog("CRITICAL", "Terminal water ditching impact detected at coordinates.", "#ef4444");
-                        appendTriageLog("SATCOM", "Link Lost: Submerged antenna array power line disconnected.", "#ef4444");
-                        appendTriageLog("GATEWAY", "SUCCESS: 100% of flight recorder bytes packed and stored in secure cloud storage.", "#10b981");
-                        appendTriageLog("STATUS", "--- LIVE STREAM TERMINATED. REPOSITORY SHUT DOWN ---", "#64748b");
-                    }
+                    document.getElementById('spec-cause').innerText = "ANALYSIS PENDING ... (STREAM NOMINAL)";
+                    document.getElementById('spec-cause').style.color = "#e2e8f0";
                 }
                 
-                badge.innerText = (data.altitude > 0) ? "AIRCRAFT STATUS: MAYDAY - EMERGENCY CRITICAL DATA ACTIVATED" : "AIRCRAFT STATUS: SATCOM LINK LOST - TRANSMISSION COMPLETED";
-                badge.style.backgroundColor = (data.altitude > 0) ? "rgba(153, 27, 27, 0.7)" : "rgba(30, 41, 59, 0.8)";
-                badge.style.color = (data.altitude > 0) ? "#f87171" : "#94a3b8";
-                badge.style.borderColor = (data.altitude > 0) ? "rgba(239, 68, 68, 0.5)" : "rgba(71, 85, 105, 0.4)";
-                
-                if (data.altitude > 0) {
-                    document.body.classList.add('distress-active');
-                } else {
-                    document.body.classList.remove('distress-active');
-                }
-                
-                hydWrapper.style.color = "#f87171";
-                flightPathLine.setStyle({color: '#f87171'});
+                renderGaugeMetrics(data);
+                map.panTo(currentPos);
             }
         });
     </script>

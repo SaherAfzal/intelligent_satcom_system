@@ -6,13 +6,10 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'satcom_session_secret_key'
-
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
 
 SECRET_KEY = b"AviationSecurityKey32BytesLong!!"
-
-# Track historical frames to calculate the trajectory vectors dynamically
-last_valid_telemetry = None
+fleet_registry = {}
 
 @app.route('/')
 def index():
@@ -20,11 +17,16 @@ def index():
 
 @socketio.on('telemetry_packet')
 def handle_telemetry(payload_wrapper=None):
-    global last_valid_telemetry
+    global fleet_registry
     if payload_wrapper is None:
         return
 
     try:
+        flight_id = payload_wrapper["flight_id"]
+        airline = payload_wrapper["airline"]
+        airframe = payload_wrapper["airframe"]
+        dep = payload_wrapper["dep"]
+        arr = payload_wrapper["arr"]
         packet_bytes = payload_wrapper["packed_packet"]
         raw_size_bytes = payload_wrapper["raw_size_bytes"]
 
@@ -41,21 +43,38 @@ def handle_telemetry(payload_wrapper=None):
         
         ui_status = "CRUISE" if status_flag == 0 else "DISTRESS"
         
-        # Calculate dynamic descent rate if we have historical points
-        descent_rate_fps = 100.0  # Default fallback estimation
-        if last_valid_telemetry and last_valid_telemetry["altitude"] > altitude:
-            descent_rate_fps = max(10.0, last_valid_telemetry["altitude"] - altitude)
+        if flight_id not in fleet_registry:
+            fleet_registry[flight_id] = {"altitude": altitude, "airspeed": airspeed, "hydraulic_psi": hydraulic_psi, "egt": egt}
 
-        # 📐 KINEMATIC PREDICTOR CORE: Calculate Search Area if Impact State occurs
+        last_frame = fleet_registry[flight_id]
+        descent_rate_fps = 100.0
+        if last_frame["altitude"] > altitude:
+            descent_rate_fps = max(10.0, last_frame["altitude"] - altitude)
+
+        predicted_cause = "N/A"
         lkp_radius_meters = 0.0
-        if altitude <= 0.5 and airspeed <= 5.0 and last_valid_telemetry and last_valid_telemetry["altitude"] > 10:
-            # Gliding physics formula approximation: Speed (Knots to m/s) * Time aloft (Remaining Alt / Descent rate)
-            speed_mps = last_valid_telemetry["airspeed"] * 0.514444
-            time_aloft_seconds = last_valid_telemetry["altitude"] / (descent_rate_fps * 10) # Adj for sample rate
+        
+        if altitude <= 0.5 and airspeed <= 5.0 and last_frame["altitude"] > 10:
+            speed_mps = last_frame["airspeed"] * 0.514444
+            time_aloft_seconds = last_frame["altitude"] / (descent_rate_fps * 10)
             lkp_radius_meters = max(500.0, speed_mps * time_aloft_seconds)
-            print(f"[💥 RESCUE ENGINE] LKP Triggered! Projecting Debris Zone Radius: {lkp_radius_meters:.1f} meters.")
+            
+            final_hyd = last_frame.get("hydraulic_psi", 3000)
+            final_egt = last_frame.get("egt", 610)
+            
+            if final_hyd < 500:
+                predicted_cause = "Total Loss of Flight Control Integrity due to Catastrophic Hydraulic System Depressurization"
+            elif final_egt > 850:
+                predicted_cause = "Severe Propulsion Plant Failure triggered by Engine Thermal Runaway / Compressor Stall"
+            else:
+                predicted_cause = "Uncontrolled Aerodynamic Flight Envelope Stall / High-Velocity Dive Profile"
 
         ui_data = {
+            "flight_id": flight_id,
+            "airline": airline,
+            "airframe": airframe,
+            "dep": dep,
+            "arr": arr,
             "status": ui_status,
             "latitude": float(lat),
             "longitude": float(lon),
@@ -67,18 +86,19 @@ def handle_telemetry(payload_wrapper=None):
             "egt": int(egt),
             "raw_size": int(raw_size_bytes),
             "packed_size": int(len(packet_bytes)),
-            "lkp_radius": lkp_radius_meters  # Pass radius to front-end Map engine
+            "lkp_radius": lkp_radius_meters,
+            "predicted_cause": predicted_cause,
+            "eta": int(packet_bytes[-1]) if ui_status == "CRUISE" else 0  # Dynamic ETA byte placeholder tracking estimation
         }
         
-        # Cache current frame as history for next delta calculation
         if altitude > 1.0:
-            last_valid_telemetry = ui_data
+            fleet_registry[flight_id] = ui_data
             
         socketio.emit('ui_update', ui_data)
         
     except Exception as e:
-        print(f"📡 SATCOM Decoder Error: Unpacking failure frame dropped: {e}")
+        print(f"📡 Universal Server Parsing Error: {e}")
 
 if __name__ == '__main__':
-    print("✈️ Secure GIS SATCOM Server online on Port 5001")
+    print("✈️ Universal Cross-Carrier Global Hub Server Online on Port 5001")
     socketio.run(app, host='0.0.0.0', port=5001, debug=True)

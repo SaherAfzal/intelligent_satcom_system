@@ -1,103 +1,95 @@
 import time
 import random
+import threading
 import socketio
 from telemetry_encoder import pack_telemetry_secure
 
 sio = socketio.Client()
 
-class AircraftSimulator:
-    def __init__(self):
-        # 🔄 HARDWARE STATE RESET: Forces clean factory-default boundaries on every initialization
-        self.latitude = 24.4330        
-        self.longitude = 54.6511       
-        self.altitude = 5000.0         
-        self.airspeed = 250.0          
-        self.pitch = 4.5               
-        self.roll = 0.0                
-        self.hydraulic_psi = 3000.0     
-        self.egt = 610.0                
+class AircraftInstance:
+    def __init__(self, flight_id, airline, airframe, dep, arr, start_lat, start_lon, heading_mode, is_doomed=False):
+        self.flight_id = flight_id
+        self.airline = airline
+        self.airframe = airframe
+        self.dep = dep
+        self.arr = arr
+        self.latitude = start_lat
+        self.longitude = start_lon
+        self.heading_mode = heading_mode  
+        self.is_doomed = is_doomed        
         
-        # System Flags
+        # Flight Variables
+        self.altitude = random.uniform(8000.0, 15000.0)
+        self.airspeed = random.uniform(270.0, 320.0)
+        self.pitch = 3.5
+        self.roll = 0.0
+        self.hydraulic_psi = 3000.0
+        self.egt = 580.0
+        
+        # Journey Variables
+        self.eta_mins = random.randint(120, 480)
         self.emergency_triggered = False
-        self.random_failure_tick = random.randint(40, 80) # Dynamic failure injection horizon
-        self.failure_type = random.choice(["HYDRAULIC_BURST", "ENGINE_THERMAL_RUNAWAY"])
+        self.failure_tick = random.randint(50, 75) if is_doomed else 999999
 
     def check_autonomous_limits(self):
-        """
-        🧠 AUTONOMOUS ANOMALY DETECTION MATRIX (GADSS Mandate Compliance)
-        Monitors safety margins and flags emergencies without pilot input.
-        """
-        if self.emergency_triggered:
-            return True
+        if not self.is_doomed or self.emergency_triggered:
+            return self.emergency_triggered
 
-        # Rule 1: Hydraulic Pressure System Collapse
         if self.hydraulic_psi < 1800.0:
-            print(f"\n[AUTONOMOUS TRIGGER] CRITICAL: Hydraulic Pressure dropped to {self.hydraulic_psi:.1f} PSI!")
+            print(f"\n[💥 UNIVERSAL CORE ALERT] GADSS Safety Boundary Breached on {self.airline} {self.flight_id}!")
             self.emergency_triggered = True
-
-        # Rule 2: Exhaust Gas Temperature Thermal Exceedance
         elif self.egt > 850.0:
-            print(f"\n[AUTONOMOUS TRIGGER] CRITICAL: Engine EGT Exceeded Thermal Limits at {self.egt:.1f}°C!")
+            print(f"\n[💥 UNIVERSAL CORE ALERT] Thermal Exceedance Flagged on {self.airline} {self.flight_id}!")
             self.emergency_triggered = True
-
-        # Rule 3: Extreme Pitch Boundary Breach (Uncontrolled Dive)
-        elif self.pitch < -8.0:
-            print(f"\n[AUTONOMOUS TRIGGER] CRITICAL: Extreme Aerodynamic Pitch Boundary Deflection ({self.pitch:.2f}°)")
-            self.emergency_triggered = True
-
-        if self.emergency_triggered:
-            print("[GADSS ALERT] SYSTEM AUTONOMOUS STATE CHANGE: CRUISE -> DISTRESS. FORCING HIGH-FREQUENCY ENCRYPTED SATCOM CASCADE.\n")
             
         return self.emergency_triggered
 
-    def inject_environmental_fault(self):
-        """Simulates hidden real-world environmental system deterioration before trigger"""
-        if self.failure_type == "HYDRAULIC_BURST":
-            self.hydraulic_psi -= random.uniform(80, 150) # Steady line bleed
-        elif self.failure_type == "ENGINE_THERMAL_RUNAWAY":
-            self.egt += random.uniform(15, 30) # Internal compressor deterioration
+    def step_simulation(self, tick):
+        if self.is_doomed and tick >= self.failure_tick and not self.emergency_triggered:
+            self.hydraulic_psi -= random.uniform(115, 175)
+            self.egt += random.uniform(25, 45)
 
-    def update_telemetry(self, tick):
-        # Degrade values sequentially only if we pass our randomly chosen tick horizon
-        if tick >= self.random_failure_tick and not self.emergency_triggered:
-            self.inject_environmental_fault()
-
-        # Run the internal safety margin checker matrix
         self.check_autonomous_limits()
 
         if not self.emergency_triggered:
-            # ✈️ NORMAL FLIGHT PROFILE: Steady climb heading North-West out over the coast
-            self.latitude += 0.0015    
-            self.longitude += 0.0010   
+            # ✈️ CARRIER HEADING SEPARATION VECTORS
+            if self.heading_mode == "NW":
+                self.latitude += 0.0012
+                self.longitude += 0.0008
+            elif self.heading_mode == "NE":
+                self.latitude += 0.0007
+                self.longitude += 0.0015
+            elif self.heading_mode == "W":
+                self.latitude -= 0.0005
+                self.longitude -= 0.0016
+
+            self.altitude = min(38000.0, self.altitude + random.uniform(60, 100))
+            self.airspeed = min(475.0, self.airspeed + random.uniform(1, 4))
+            self.pitch = 2.0 + random.uniform(-0.05, 0.05)
+            self.roll = 0.2 + random.uniform(-0.1, 0.1)
             
-            self.altitude = min(35000.0, self.altitude + random.uniform(80, 120))
-            self.airspeed = min(460.0, self.airspeed + random.uniform(2, 5))
-            self.pitch = 4.5 + random.uniform(-0.1, 0.1)
-            self.roll = 1.2 + random.uniform(-0.2, 0.2)
+            # Simulated ETA Countdown
+            if tick % 10 == 0 and self.eta_mins > 1:
+                self.eta_mins -= 1
             
-            # Keep systems completely stable within normal bounds during cruise phase
-            if tick < self.random_failure_tick:
-                self.hydraulic_psi = min(3050.0, max(2950.0, self.hydraulic_psi + random.uniform(-5, 5)))
-                self.egt = min(640.0, max(600.0, self.egt + random.uniform(-1, 2)))
+            if not self.is_doomed or tick < self.failure_tick:
+                self.hydraulic_psi = min(3050.0, max(2960.0, self.hydraulic_psi + random.uniform(-2, 2)))
+                self.egt = min(640.0, max(590.0, self.egt + random.uniform(-1, 1)))
         else:
-            # ⚠️ EMERGENCY PROFILE: Aerodynamic decay leading to absolute impact freeze
+            # ⚠️ INDEPENDENT GADSS DISTRESS PROFILE
+            self.eta_mins = 0  # ETA voided on emergency declaration
             if self.altitude > 0:
-                self.airspeed = max(120.0, self.airspeed - random.uniform(4, 8)) 
+                self.airspeed = max(100.0, self.airspeed - random.uniform(8, 12))
                 speed_ratio = self.airspeed / 460.0
-                
-                self.latitude += 0.0008 * speed_ratio + random.uniform(-0.0001, 0.0001)
-                self.longitude += 0.0005 * speed_ratio + random.uniform(-0.0001, 0.0001)
-                
-                self.hydraulic_psi = max(150.0, self.hydraulic_psi - random.uniform(25, 45))
-                self.egt = min(980.0, self.egt + random.uniform(4, 8))
-                self.pitch = max(-20.0, self.pitch - random.uniform(0.8, 1.8))
-                self.roll = max(-45.0, min(45.0, self.roll + random.uniform(-5.0, 5.0)))
-                self.altitude = max(0.0, self.altitude - random.uniform(60, 120))
+                if self.heading_mode == "NW":
+                    self.latitude += 0.0004 * speed_ratio
+                    self.longitude += 0.0001 * speed_ratio
+                self.hydraulic_psi = max(150.0, self.hydraulic_psi - random.uniform(45, 65))
+                self.egt = min(980.0, self.egt + random.uniform(8, 13))
+                self.pitch = max(-24.0, self.pitch - random.uniform(1.5, 2.5))
+                self.altitude = max(0.0, self.altitude - random.uniform(95, 165))
             else:
-                self.airspeed = 0.0
-                self.pitch = 0.0
-                self.roll = 0.0
-                self.hydraulic_psi = 0.0
+                self.airspeed, self.pitch, self.hydraulic_psi = 0.0, 0.0, 0.0
 
         return {
             "latitude": round(self.latitude, 5),
@@ -107,40 +99,19 @@ class AircraftSimulator:
             "pitch": round(self.pitch, 2),
             "roll": round(self.roll, 2),
             "hydraulic_psi": round(self.hydraulic_psi, 1),
-            "egt": round(self.egt, 1)
+            "egt": round(self.egt, 1),
+            "eta": self.eta_mins
         }
 
-if __name__ == "__main__":
-    connected = False
-    print("📡 Initializing SATCOM hardware link interface...")
-    
-    while not connected:
-        try:
-            sio.connect('http://127.0.0.1:5001', transports=['websocket', 'polling'])
-            connected = True
-            print("[NETWORK] Success! Connected and synced with Ground Station Server.")
-        except Exception:
-            print("⏳ Server handshake pending... Retrying connection link in 2 seconds...", end="\r")
-            time.sleep(2)
-
-    # Initialize simulator instance with default properties
-    sim = AircraftSimulator()
-    
-    print("\n=====================================================")
-    print("   UNIFIED SECURE SATCOM LINK OPERATIONAL (10Hz)   ")
-    print("=====================================================")
-    print(f"[PREDICTIVE INFO] Active Failure Event scheduled at Tick: {sim.random_failure_tick:04d} ({sim.failure_type})")
-    print("=====================================================\n")
-    
+def run_aircraft_worker(aircraft):
     tick = 0
-    try:
-        while True:
-            data = sim.update_telemetry(tick)
-            current_flag = 1 if sim.emergency_triggered else 0
-            state_label = "NORMAL" if current_flag == 0 else "DISTRESS"
+    while True:
+        try:
+            data = aircraft.step_simulation(tick)
+            current_flag = 1 if aircraft.emergency_triggered else 0
             
-            raw_json_string = f"{current_flag},{data['latitude']},{data['longitude']},{data['altitude']},{data['airspeed']},{data['pitch']},{data['roll']},{data['hydraulic_psi']},{data['egt']}"
-            raw_size_bytes = len(raw_json_string.encode('utf-8'))
+            raw_string = f"{aircraft.flight_id},{current_flag},{data['latitude']},{data['longitude']},{data['altitude']}"
+            raw_size = len(raw_string.encode('utf-8'))
 
             secure_packet = pack_telemetry_secure(
                 current_flag, data['latitude'], data['longitude'],
@@ -149,16 +120,41 @@ if __name__ == "__main__":
             )
             
             payload_wrapper = {
+                "flight_id": aircraft.flight_id,
+                "airline": aircraft.airline,
+                "airframe": aircraft.airframe,
+                "dep": aircraft.dep,
+                "arr": aircraft.arr,
                 "packed_packet": secure_packet,
-                "raw_size_bytes": raw_size_bytes
+                "raw_size_bytes": raw_size
             }
             
             sio.emit('telemetry_packet', payload_wrapper)
-            print(f"Tick {tick:04d} | STATE: {state_label} | Raw String: {raw_size_bytes}B -> Packed Binary: {len(secure_packet)}B | Streaming... ", end="\r")
-            
             time.sleep(0.1)
             tick += 1
-                
-    except KeyboardInterrupt:
-        print("\nSimulation terminated manually.")
-        sio.disconnect()
+        except Exception:
+            break
+
+if __name__ == "__main__":
+    print("📡 Booting Universal Alliance Global Core Gateway Router...")
+    try:
+        sio.connect('http://127.0.0.1:5001', transports=['websocket', 'polling'])
+        print("[SUITE REGISTRY] Inter-carrier encryption data pipeline online.")
+    except Exception as e:
+        print(f"Error: {e}"); exit()
+
+    # 🗺️ THE UNIVERSAL FLEET MATRIX: Cross-Carrier Testing Array Layout
+    fleet = [
+        AircraftInstance("EY-151", "Etihad Airways", "Boeing 777-300ER", "AUH", "ORD", 24.4330, 54.6511, "NW", is_doomed=True),
+        AircraftInstance("EK-201", "Emirates", "Airbus A380-800", "DXB", "JFK", 24.4100, 54.6300, "NE", is_doomed=False),
+        AircraftInstance("QR-077", "Qatar Airways", "Boeing 787-9", "DOH", "LHR", 24.4500, 54.6800, "W", is_doomed=False)
+    ]
+
+    for plane in fleet:
+        t = threading.Thread(target=run_aircraft_worker, args=(plane,), daemon=True)
+        t.start()
+        print(f"[CARRIER AGENT DEPLOYED] {plane.airline} ({plane.flight_id}) -> Route Vector: {plane.dep}-{plane.arr}")
+
+    try:
+        while True: time.sleep(1)
+    except KeyboardInterrupt: print("\nSuite Offline.")
