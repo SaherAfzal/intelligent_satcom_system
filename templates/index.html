@@ -5,58 +5,318 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Universal AOC Control Room - Multi-Carrier Interface</title>
     
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
+    
     <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
     
     <style>
-        body { background-color: #020617; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 24px; }
-        .header-panel { display: flex; justify-content: space-between; align-items: center; background-color: #0f172a; padding: 20px 24px; border-radius: 16px; border: 1px solid #1e293b; margin-bottom: 16px; }
-        h1 { margin: 0; font-size: 20px; font-weight: 900; letter-spacing: 1px; color: #f1f5f9; }
-        .subtitle { color: #06b6d4; font-size: 11px; font-family: monospace; margin: 4px 0 0 0; text-transform: uppercase; letter-spacing: 2px; }
-        #focus-badge { padding: 8px 16px; border-radius: 10px; font-size: 11px; font-weight: bold; background: #1e293b; border: 1px solid #334155; color: #cbd5e1; }
+        :root {
+            --bg-main: #060814;
+            --card-bg: rgba(13, 18, 38, 0.7);
+            --card-border: rgba(255, 255, 255, 0.06);
+            --accent-cyan: #00f2ff;
+            --accent-green: #10b981;
+            --accent-red: #f43f5e;
+            
+            /* Carrier Brand Matrix colors */
+            --color-etihad: #d4af37;
+            --color-emirates: #d71920;
+            --color-qatar: #8a1538;
+        }
+
+        body { 
+            background-color: var(--bg-main); 
+            color: #f8fafc; 
+            font-family: 'Inter', sans-serif; 
+            margin: 0; 
+            padding: 24px;
+            background-image: radial-gradient(circle at 50% 0%, #111827 0%, var(--bg-main) 75%);
+        }
+
+        /* Top Header Navigation Panel */
+        .header-panel { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            padding: 18px 28px; 
+            border-radius: 16px; 
+            border: 1px solid var(--card-border); 
+            margin-bottom: 20px;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.4);
+        }
         
-        /* 🔄 FIX: Height changed to auto to prevent sidebar vertical compression layout squeezing */
-        .workspace-layout { display: grid; grid-template-columns: 1.35fr 1.65fr; gap: 20px; height: auto; min-height: 560px; }
-        .map-container { background-color: rgba(15, 23, 42, 0.4); border: 1px solid #1e293b; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; }
-        #map { width: 100%; min-height: 580px; flex-grow: 1; border-radius: 12px; border: 1px solid #1e293b; background-color: #0c101f; }
+        h1 { 
+            margin: 0; 
+            font-size: 18px; 
+            font-weight: 900; 
+            letter-spacing: 1.5px; 
+            color: #ffffff;
+            text-transform: uppercase;
+        }
         
-        .sidebar-deck { display: flex; flex-direction: column; gap: 14px; height: 100%; }
+        .subtitle { 
+            color: #94a3b8; 
+            font-size: 10px; 
+            font-family: 'JetBrains Mono', monospace; 
+            margin: 6px 0 0 0; 
+            text-transform: uppercase; 
+            letter-spacing: 2px; 
+        }
         
-        .fleet-selector-card { background: rgba(15, 23, 42, 0.6); border: 1px solid #1e293b; border-radius: 14px; padding: 14px; }
-        .fleet-grid { display: flex; gap: 10px; margin-top: 8px; }
-        .fleet-btn { flex: 1; background: #0f172a; border: 1px solid #1e293b; color: #94a3b8; padding: 12px; border-radius: 10px; cursor: pointer; font-family: monospace; font-weight: bold; font-size: 12px; }
-        .fleet-btn span { display: block; margin-top: 4px; font-size: 9px; padding: 2px 4px; border-radius: 4px; text-align: center; background: #1e293b; }
-        .fleet-btn.active-focus { border-color: #06b6d4; background: rgba(6, 182, 212, 0.05); color: #f1f5f9; }
+        #focus-badge { 
+            padding: 8px 16px; 
+            border-radius: 8px; 
+            font-size: 11px; 
+            font-weight: 700; 
+            font-family: 'JetBrains Mono', monospace;
+            background: rgba(255, 255, 255, 0.03); 
+            border: 1px solid var(--card-border); 
+            color: #cbd5e1; 
+            letter-spacing: 0.5px;
+        }
         
-        .spec-manifest-card { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; background: rgba(15, 23, 42, 0.4); border: 1px solid #1e293b; padding: 14px 16px; border-radius: 12px; }
+        /* Workspace Architecture Grid Layout */
+        .workspace-layout { 
+            display: grid; 
+            grid-template-columns: 1.35fr 1.65fr; 
+            gap: 20px; 
+            height: auto; 
+            min-height: 560px; 
+        }
+        
+        .map-container { 
+            background: var(--card-bg); 
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--card-border); 
+            border-radius: 20px; 
+            padding: 16px; 
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            display: flex; 
+            flex-direction: column; 
+        }
+        
+        #map { 
+            width: 100%; 
+            min-height: 640px; 
+            flex-grow: 1; 
+            border-radius: 14px; 
+            border: 1px solid rgba(255, 255, 255, 0.05); 
+            background-color: #080b18; 
+        }
+        
+        .sidebar-deck { 
+            display: flex; 
+            flex-direction: column; 
+            gap: 16px; 
+            height: 100%; 
+        }
+        
+        /* Unified Selector Deck Buttons */
+        .fleet-selector-card { 
+            background: var(--card-bg); 
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--card-border); 
+            border-radius: 16px; 
+            padding: 16px; 
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+        }
+        
+        .fleet-grid { 
+            display: flex; 
+            gap: 12px; 
+            margin-top: 10px; 
+        }
+        
+        .fleet-btn { 
+            flex: 1; 
+            background: rgba(255, 255, 255, 0.02); 
+            border: 1px solid var(--card-border); 
+            color: #94a3b8; 
+            padding: 14px; 
+            border-radius: 12px; 
+            cursor: pointer; 
+            font-family: 'Inter', sans-serif; 
+            font-weight: 600; 
+            font-size: 13px; 
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            text-align: left;
+            position: relative;
+        }
+        
+        .fleet-btn span { 
+            position: absolute;
+            right: 14px;
+            top: 15px;
+            font-size: 9px; 
+            padding: 3px 8px; 
+            border-radius: 6px; 
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            background: rgba(255, 255, 255, 0.05);
+            color: #cbd5e1;
+        }
+
+        /* 🔄 FIX: Specific Dynamic Carrier Brand Active Selector Glows */
+        #btn-EY-151.active-focus { 
+            border-color: var(--color-etihad) !important; 
+            background: rgba(212, 175, 55, 0.08) !important; 
+            color: #ffffff; 
+            box-shadow: 0 0 20px rgba(212, 175, 55, 0.25); 
+        }
+        #btn-EK-201.active-focus { 
+            border-color: var(--color-emirates) !important; 
+            background: rgba(215, 25, 32, 0.08) !important; 
+            color: #ffffff; 
+            box-shadow: 0 0 20px rgba(215, 25, 32, 0.25); 
+        }
+        #btn-QR-077.active-focus { 
+            border-color: var(--color-qatar) !important; 
+            background: rgba(138, 21, 56, 0.08) !important; 
+            color: #ffffff; 
+            box-shadow: 0 0 20px rgba(138, 21, 56, 0.25); 
+        }
+        
+        /* Flight Information Manifest Panels */
+        .spec-manifest-card { 
+            display: grid; 
+            grid-template-columns: repeat(4, 1fr); 
+            gap: 16px; 
+            background: var(--card-bg); 
+            border: 1px solid var(--card-border); 
+            padding: 18px; 
+            border-radius: 16px; 
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+        }
+        
         .spec-item { display: flex; flex-direction: column; }
         .spec-item-wide { grid-column: span 2; display: flex; flex-direction: column; }
-        .spec-item-full { grid-column: span 4; display: flex; flex-direction: column; border-top: 1px solid #1e293b; padding-top: 8px; margin-top: 4px; }
-        .spec-label { font-size: 9px; font-weight: bold; color: #475569; text-transform: uppercase; letter-spacing: 1px; font-family: monospace; }
-        .spec-value { font-size: 13px; font-weight: 700; color: #cbd5e1; margin-top: 2px; }
-
-        .metrics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-        .metric-card { background-color: rgba(15, 23, 42, 0.4); border: 1px solid #1e293b; border-radius: 12px; padding: 12px 16px; }
-        .metric-card-wide { grid-column: span 2; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; background-color: rgba(6, 182, 212, 0.02); }
-        .metric-title { font-size: 9px; font-weight: bold; color: #64748b; text-transform: uppercase; letter-spacing: 1px; font-family: monospace; }
-        .metric-value { font-size: 22px; font-weight: 900; font-family: monospace; margin-top: 2px; }
+        .spec-item-full { 
+            grid-column: span 4; 
+            display: flex; 
+            flex-direction: column; 
+            border-top: 1px solid rgba(255, 255, 255, 0.05); 
+            padding-top: 12px; 
+            margin-top: 6px; 
+        }
         
-        /* 🔄 FIX: Height expanded to 180px to safely clear all overflow log items without box truncation */
-        .triage-terminal { background-color: #020617; border: 1px solid #1e293b; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; height: 180px; }
-        .terminal-feed { flex-grow: 1; overflow-y: auto; font-family: monospace; font-size: 11px; color: #38bdf8; }
-        .log-entry { margin-bottom: 4px; border-left: 2px solid #0369a1; padding-left: 6px; }
-        .plane-element { display: flex; justify-content: center; align-items: center; width: 40px; height: 40px; transform-origin: center center; }
+        .spec-label { 
+            font-size: 9px; 
+            font-weight: 700; 
+            color: #475569; 
+            text-transform: uppercase; 
+            letter-spacing: 1.5px; 
+            font-family: 'JetBrains Mono', monospace; 
+        }
+        
+        .spec-value { 
+            font-size: 14px; 
+            font-weight: 600; 
+            color: #e2e8f0; 
+            margin-top: 4px; 
+        }
+
+        /* Flight Level Core Instrument Metrics Grid */
+        .metrics-grid { 
+            display: grid; 
+            grid-template-columns: 1fr 1fr; 
+            gap: 14px; 
+        }
+        
+        .metric-card { 
+            background: var(--card-bg); 
+            border: 1px solid var(--card-border); 
+            border-radius: 16px; 
+            padding: 16px 20px; 
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+            transition: border 0.3s ease;
+        }
+        
+        .metric-card-wide { 
+            grid-column: span 2; 
+            display: grid; 
+            grid-template-columns: 1fr 1fr 1fr; 
+            gap: 12px; 
+            background: rgba(255, 255, 255, 0.01); 
+        }
+        
+        .metric-title { 
+            font-size: 9px; 
+            font-weight: 700; 
+            color: #64748b; 
+            text-transform: uppercase; 
+            letter-spacing: 1.5px; 
+            font-family: 'JetBrains Mono', monospace; 
+        }
+        
+        .metric-value { 
+            font-size: 24px; 
+            font-weight: 700; 
+            font-family: 'JetBrains Mono', monospace; 
+            margin-top: 4px; 
+            color: #ffffff;
+            letter-spacing: -0.5px;
+        }
+        
+        /* Live Incident Triage Logger Terminal Box */
+        .triage-terminal { 
+            background: #04060e; 
+            border: 1px solid rgba(255, 255, 255, 0.04); 
+            border-radius: 16px; 
+            padding: 16px; 
+            display: flex; 
+            flex-direction: column; 
+            height: 180px; 
+            box-shadow: inset 0 2px 8px rgba(0,0,0,0.8);
+        }
+        
+        .terminal-feed { 
+            flex-grow: 1; 
+            overflow-y: auto; 
+            font-family: 'JetBrains Mono', monospace; 
+            font-size: 11px; 
+            color: #38bdf8; 
+            line-height: 1.6;
+        }
+        
+        .log-entry { 
+            margin-bottom: 6px; 
+            border-left: 2px solid #0284c7; 
+            padding-left: 8px; 
+        }
+        
+        .plane-element { 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            width: 40px; 
+            height: 40px; 
+            transform-origin: center center; 
+        }
+
+        /* System Status Pulsing Indicators Animation Rules */
+        @keyframes livePulse {
+            0% { opacity: 0.4; }
+            50% { opacity: 1; }
+            100% { opacity: 0.4; }
+        }
+        
+        .pulse-active { animation: livePulse 1.5s infinite ease-in-out; }
     </style>
 </head>
 <body>
 
     <div class="header-panel">
         <div>
-            <h1>UNIVERSAL CARRIER-AGNOSTIC AOC FLIGHT TRACKER CORE</h1>
+            <h1>Universal Carrier-Agnostic AOC Flight Tracker Core</h1>
             <p class="subtitle">Multi-Tenant Global Cryptographic Telemetry Network Pipeline (10Hz)</p>
         </div>
-        <div id="focus-badge">AIRCRAFT VIEW: EY-151</div>
+        <div id="focus-badge">AIRCRAFT FOCUS NODE: EY-151</div>
     </div>
 
     <div class="workspace-layout">
@@ -66,7 +326,7 @@
 
         <div class="sidebar-deck">
             <div class="fleet-selector-card">
-                <div class="metric-title" style="color: #94a3b8;">Select Carrier Node Context View</div>
+                <div class="metric-title" style="color: #94a3b8; margin-bottom: 4px;">Select Carrier Node Context View</div>
                 <div class="fleet-grid">
                     <button class="fleet-btn active-focus" id="btn-EY-151" onclick="switchActiveFocus('EY-151')">EY-151 (Etihad)<span id="lbl-EY-151">CRUISE</span></button>
                     <button class="fleet-btn" id="btn-EK-201" onclick="switchActiveFocus('EK-201')">EK-201 (Emirates)<span id="lbl-EK-201">CRUISE</span></button>
@@ -77,46 +337,46 @@
             <div class="spec-manifest-card">
                 <div class="spec-item-wide">
                     <div class="spec-label">Operating Airline</div>
-                    <div class="spec-value" id="spec-airline" style="color: #06b6d4;">Etihad Airways</div>
+                    <div class="spec-value" id="spec-airline" style="color: var(--accent-cyan);">Etihad Airways</div>
                 </div>
                 <div class="spec-item-wide">
                     <div class="spec-label">Airframe Hull Model</div>
                     <div class="spec-value" id="spec-airframe">Boeing 777-300ER</div>
                 </div>
                 <div class="spec-item">
-                    <div class="spec-label">Route Origin</div>
-                    <div class="spec-value" id="spec-dep" style="color: #eab308; font-family: monospace;">AUH</div>
+                    <div class="spec-label">Origin</div>
+                    <div class="spec-value" id="spec-dep" style="color: #f59e0b; font-family: 'JetBrains Mono';">AUH</div>
                 </div>
                 <div class="spec-item">
                     <div class="spec-label">Destination</div>
-                    <div class="spec-value" id="spec-arr" style="color: #eab308; font-family: monospace;">ORD</div>
+                    <div class="spec-value" id="spec-arr" style="color: #f59e0b; font-family: 'JetBrains Mono';">ORD</div>
                 </div>
                 <div class="spec-item-wide">
                     <div class="spec-label">Estimated Time Aloft</div>
-                    <div class="spec-value" id="spec-eta" style="font-family: monospace;">--- Mins</div>
+                    <div class="spec-value" id="spec-eta" style="font-family: 'JetBrains Mono';">--- Mins</div>
                 </div>
                 
                 <div class="spec-item-full">
-                    <div class="spec-label" style="color: #94a3b8;">Automated Accident Investigation Root Cause Classification</div>
-                    <div class="spec-value" id="spec-cause" style="color: #e2e8f0; font-family: monospace; font-size: 11px;">ANALYSIS PENDING ... (STREAM NOMINAL)</div>
+                    <div class="spec-label" style="color: #64748b;">Automated Accident Investigation Root Cause Classification</div>
+                    <div class="spec-value" id="spec-cause" style="color: #94a3b8; font-family: 'JetBrains Mono'; font-size: 11px;">ANALYSIS PENDING ... (STREAM NOMINAL)</div>
                 </div>
             </div>
             
             <div class="metrics-grid">
                 <div class="metric-card"><div class="metric-title">Altitude Profile</div><div class="metric-value" id="val-altitude">0</div></div>
                 <div class="metric-card"><div class="metric-title">Indicated Airspeed</div><div class="metric-value" id="val-airspeed">0</div></div>
-                <div class="metric-card"><div class="metric-title">Hydraulic Pressure</div><div class="metric-value" id="val-hydraulic" style="color:#34d399;">3000</div></div>
+                <div class="metric-card"><div class="metric-title">Hydraulic Pressure</div><div class="metric-value" id="val-hydraulic" style="color: var(--accent-green);">3,000</div></div>
                 <div class="metric-card"><div class="metric-title">Exhaust Gas Temp</div><div class="metric-value" id="val-egt">0</div></div>
                 
                 <div class="metric-card metric-card-wide">
-                    <div><div class="metric-title" style="color:#06b6d4;">Raw Plain Text</div><div class="metric-value" style="font-size:18px;" id="bytes-raw">0</div></div>
-                    <div><div class="metric-title" style="color:#10b981;">Secure Packed</div><div class="metric-value" style="font-size:18px;" id="bytes-packed">0</div></div>
-                    <div><div class="metric-title" style="color:#e11d48;">Overhead Saved</div><div class="metric-value" style="font-size:18px; color:#f43f5e;" id="bytes-reduction">0%</div></div>
+                    <div><div class="metric-title" style="color: var(--accent-cyan);">Raw Plain Text</div><div class="metric-value" style="font-size:18px;" id="bytes-raw">0</div></div>
+                    <div><div class="metric-title" style="color: var(--accent-green);">Secure Packed</div><div class="metric-value" style="font-size:18px;" id="bytes-packed">0</div></div>
+                    <div><div class="metric-title" style="color: var(--accent-red);">Overhead Saved</div><div class="metric-value" style="font-size:18px; color: var(--accent-red);" id="bytes-reduction">0%</div></div>
                 </div>
             </div>
 
             <div class="triage-terminal">
-                <div class="metric-title" style="margin-bottom:6px;">📡 Operations Gateway Live Fleet Incident Feed</div>
+                <div class="metric-title" style="margin-bottom:8px; color: #475569;">📡 Operations Gateway Live Fleet Incident Feed</div>
                 <div class="terminal-feed" id="log-feed"></div>
             </div>
         </div>
@@ -124,10 +384,13 @@
 
     <script>
         const socket = io("http://127.0.0.1:5001", { transports: ["websocket", "polling"] });
-        const map = L.map('map').setView([24.4330, 54.6511], 9);
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; CARTO' }).addTo(map);
+        const map = L.map('map', { zoomControl: true }).setView([24.4330, 54.6511], 9);
+        
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { 
+            attribution: '&copy; CARTO' 
+        }).addTo(map);
 
-        const planeSVG = `<svg viewBox="0 0 24 24" width="30" height="30"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L14 19v-5.5L21 16z"/></svg>`;
+        const planeSVG = `<svg viewBox="0 0 24 24" width="28" height="28"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L14 19v-5.5L21 16z"/></svg>`;
 
         let activeFlightFocus = "EY-151";
         let fleetData = {};
@@ -140,14 +403,14 @@
             const log = document.createElement('div');
             log.className = "log-entry";
             log.style.borderLeftColor = color || "#0284c7";
-            log.innerHTML = `<span style="color:#64748b;">[${flightId}]</span> <strong style="color:${color}">${type}:</strong> ${text}`;
+            log.innerHTML = `<span style="color:#475569; font-weight:bold;">[${flightId}]</span> <strong style="color:${color}">${type}:</strong> ${text}`;
             feed.appendChild(log);
             feed.scrollTop = feed.scrollHeight;
         }
 
         function switchActiveFocus(flightId) {
             activeFlightFocus = flightId;
-            document.getElementById('focus-badge').innerText = `AIRCRAFT VIEW: ${flightId}`;
+            document.getElementById('focus-badge').innerText = `AIRCRAFT FOCUS NODE: ${flightId}`;
             
             document.querySelectorAll('.fleet-btn').forEach(btn => btn.classList.remove('active-focus'));
             document.getElementById(`btn-${flightId}`).classList.add('active-focus');
@@ -161,9 +424,8 @@
                 document.getElementById('spec-eta').innerText = (d.status === "CRUISE") ? `${d.eta} Mins` : "TERMINATED";
                 
                 document.getElementById('spec-cause').innerText = (d.predicted_cause !== "N/A") ? d.predicted_cause : "ANALYSIS PENDING ... (STREAM NOMINAL)";
-                document.getElementById('spec-cause').style.color = (d.predicted_cause !== "N/A") ? "#f43f5e" : "#e2e8f0";
+                document.getElementById('spec-cause').style.color = (d.predicted_cause !== "N/A") ? "var(--accent-red)" : "#94a3b8";
                 
-                // 🔄 UI Polish: Contextual layout map cleanup on focus toggle
                 if (d.status === "CRUISE") {
                     map.closePopup(); 
                 }
@@ -176,14 +438,14 @@
         function renderGaugeMetrics(data) {
             document.getElementById('val-altitude').innerText = data.altitude.toLocaleString() + " FT";
             document.getElementById('val-airspeed').innerText = data.airspeed + " KT";
-            document.getElementById('val-hydraulic').innerText = data.hydraulic_psi + " PSI";
+            document.getElementById('val-hydraulic').innerText = data.hydraulic_psi.toLocaleString() + " PSI";
             document.getElementById('val-egt').innerText = data.egt + " °C";
-            document.getElementById('bytes-raw').innerText = data.raw_size;
-            document.getElementById('bytes-packed').innerText = data.packed_size;
+            document.getElementById('bytes-raw').innerText = data.raw_size + "B";
+            document.getElementById('bytes-packed').innerText = data.packed_size + "B";
             
             const savings = ((1 - (data.packed_size / data.raw_size)) * 100).toFixed(1);
             document.getElementById('bytes-reduction').innerText = savings + "%";
-            document.getElementById('val-hydraulic').style.color = (data.hydraulic_psi > 1800) ? "#34d399" : "#f87171";
+            document.getElementById('val-hydraulic').style.color = (data.hydraulic_psi > 1800) ? "var(--accent-green)" : "var(--accent-red)";
         }
 
         socket.on('ui_update', function(data) {
@@ -194,8 +456,9 @@
             const lbl = document.getElementById(`lbl-${id}`);
             if (lbl) {
                 lbl.innerText = data.status;
-                lbl.style.background = (data.status === "CRUISE") ? "rgba(16,185,129,0.15)" : "rgba(239,68,68,0.2)";
-                lbl.style.color = (data.status === "CRUISE") ? "#10b981" : "#f43f5e";
+                lbl.className = (data.status !== "CRUISE") ? "pulse-active" : "";
+                lbl.style.background = (data.status === "CRUISE") ? "rgba(16,185,129,0.1)" : "rgba(244,63,94,0.15)";
+                lbl.style.color = (data.status === "CRUISE") ? "var(--accent-green)" : "var(--accent-red)";
             }
 
             const currentPos = [data.latitude, data.longitude];
@@ -210,39 +473,42 @@
             }
 
             if (!fleetMarkers[id]) {
-                const planeColor = (id === "EY-151") ? "#38bdf8" : (id === "EK-201") ? "#10b981" : "#f43f5e";
+                const planeColor = (id === "EY-151") ? "var(--color-etihad)" : (id === "EK-201") ? "var(--accent-cyan)" : "#a855f7";
                 fleetMarkers[id] = L.marker(currentPos, {
                     icon: L.divIcon({
-                        html: `<div id="node-${id}" class="plane-element" style="transform:rotate(${angle}deg); fill:${planeColor}">${planeSVG}</div>`,
+                        html: `<div id="node-${id}" class="plane-element" style="transform:rotate(${angle}deg); fill:${planeColor}; filter: drop-shadow(0 0 4px ${planeColor})">${planeSVG}</div>`,
                         className: '', iconSize: [40, 40], iconAnchor: [20, 20]
                     })
                 }).addTo(map);
 
-                fleetPaths[id] = L.polyline([], {color: planeColor, weight: 3, opacity: 0.4}).addTo(map);
-                appendTriageLog(id, "SATCOM", `${data.airline} link established. Ingesting manifest metadata vectors.`, "#10b981");
+                fleetPaths[id] = L.polyline([], {color: planeColor, weight: 2, opacity: 0.4}).addTo(map);
+                appendTriageLog(id, "SATCOM", `${data.airline} secure telemetry pipeline verified link level.`, "var(--accent-green)");
             }
 
             fleetMarkers[id].setLatLng(currentPos);
             fleetPaths[id].addLatLng(currentPos);
 
-            const node = document.getElementById(`node-${id}`);
+            const node = document.getElementById('node-' + id);
             if (node) {
                 node.style.transform = `rotate(${angle}deg)`;
-                if (data.status !== "CRUISE") node.style.fill = "#ef4444";
+                if (data.status !== "CRUISE") {
+                    node.style.fill = "var(--accent-red)";
+                    node.style.filter = "drop-shadow(0 0 8px var(--accent-red))";
+                }
             }
 
             if (oldData && oldData.status === "CRUISE" && data.status === "DISTRESS") {
-                appendTriageLog(id, "⚠️ GADSS ALERT", `Autonomous emergency tracking cascade deployed! Status -> DISTRESS`, "#ef4444");
+                appendTriageLog(id, "CRITICAL GADSS", `Autonomous boundary limit structural deflection detected! Mode -> DISTRESS`, "var(--accent-red)");
             }
 
             if (data.lkp_radius > 0) {
-                L.circle(currentPos, { color: '#ef4444', fillColor: '#f87171', fillOpacity: 0.15, radius: data.lkp_radius, weight: 1.5, dashArray: '4,4' }).addTo(map);
-                appendTriageLog(id, "🎯 RADAR LKP", `SATCOM Antenna Terminated. Error ellipse drawn.`, "#f43f5e");
+                L.circle(currentPos, { color: 'var(--accent-red)', fillColor: 'var(--accent-red)', fillOpacity: 0.1, radius: data.lkp_radius, weight: 1.5, dashArray: '4,6' }).addTo(map);
+                appendTriageLog(id, "RADAR LOSS", `SATCOM Carrier Signal Severed. Kinematic crash grid rendered.`, "var(--accent-red)");
                 if (data.predicted_cause !== "N/A") {
-                    appendTriageLog(id, "🔍 CORE INQUEST", `Automated Diagnostic Cause: ${data.predicted_cause}`, "#f1f5f9");
+                    appendTriageLog(id, "FORENSIC DIAGNOSIS", `${data.predicted_cause}`, "#ffffff");
                 }
                 if (activeFlightFocus === id) {
-                    L.popup().setLatLng(currentPos).setContent(`<b style="color:#ef4444;">🎯 GADSS LKP RECOVERY ZONE (${id})</b><br>Search Radius: ${Math.round(data.lkp_radius)}m`).openOn(map);
+                    L.popup().setLatLng(currentPos).setContent(`<b style="color:var(--accent-red); font-family: 'JetBrains Mono';">🎯 GADSS LKP RECOVERY ELLIPSE (${id})</b><br><span style="font-size:11px; color:#94a3b8;">Search Radius Bounds: ${Math.round(data.lkp_radius)}m</span>`).openOn(map);
                 }
             }
 
@@ -255,10 +521,10 @@
                 
                 if (data.predicted_cause !== "N/A") {
                     document.getElementById('spec-cause').innerText = data.predicted_cause;
-                    document.getElementById('spec-cause').style.color = "#f43f5e";
+                    document.getElementById('spec-cause').style.color = "var(--accent-red)";
                 } else {
                     document.getElementById('spec-cause').innerText = "ANALYSIS PENDING ... (STREAM NOMINAL)";
-                    document.getElementById('spec-cause').style.color = "#e2e8f0";
+                    document.getElementById('spec-cause').style.color = "#94a3b8";
                 }
                 
                 renderGaugeMetrics(data);
